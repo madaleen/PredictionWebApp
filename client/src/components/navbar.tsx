@@ -1,0 +1,239 @@
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useAuth } from "@/lib/auth-context";
+import { useTheme } from "@/lib/theme-context";
+import { runPageLeaveTransition } from "@/lib/page-transition";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Search,
+  Plus,
+  Trophy,
+  User as UserIcon,
+  LogOut,
+  Settings,
+  BarChart2,
+  ShieldCheck,
+  Sun,
+  Moon,
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+interface NavbarProps {
+  searchQuery?: string;
+  setSearchQuery?: (query: string) => void;
+  showSearch?: boolean;
+}
+
+export function Navbar({ searchQuery, setSearchQuery, showSearch = true }: NavbarProps) {
+  const navigate = useNavigate();
+  const { location } = useRouterState();
+  const pathname = location.pathname;
+  const { user, logout, isAuthenticated } = useAuth();
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+
+  if (!isAuthenticated) return null;
+
+  return (
+    <>
+      {/* Mobile Top Panel - Non-sticky */}
+      <nav className="md:hidden w-full border-b border-border/40 bg-background/80 backdrop-blur-xl px-6 h-16 flex items-center justify-between">
+        <span 
+          className="text-[22px] font-black tracking-tighter cursor-pointer"
+          onClick={() => navigate({ to: "/" })}
+        >
+          Vertigo
+        </span>
+        <Badge variant="default" className="bg-primary text-primary-foreground border-none font-black uppercase tracking-[0.15em] text-[10px] px-3.5 py-1.5 shadow-md shadow-primary/20">
+          {pathname === "/" ? "Markets" : 
+           pathname === "/leaderboard" ? "Rank" : 
+           pathname.startsWith("/profile") ? "User" : 
+           pathname === "/settings" ? "System" : 
+           pathname.startsWith("/markets/") ? "Bets" : "Vertigo"}
+        </Badge>
+      </nav>
+
+      {/* Desktop Navigation - Non-sticky */}
+      <nav className="hidden md:flex w-full border-b border-border/40 bg-background/50 backdrop-blur-3xl h-20 items-center overflow-hidden">
+        <div className="w-full max-w-7xl mx-auto px-6 h-20 flex items-center justify-between gap-6">
+
+          {/* Brand */}
+          <div className="flex items-center gap-6">
+            <button
+              type="button"
+              className="text-[26px] font-black text-foreground tracking-tighter cursor-pointer hover:text-primary transition-colors"
+              onClick={() => pathname === "/" ? window.scrollTo({ top: 0, behavior: "smooth" }) : navigate({ to: "/" })}
+            >
+              Vertigo
+            </button>
+
+            {/* Navigation Links */}
+            <div className="flex items-center gap-2">
+              <Link
+                to="/"
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-[16px] font-black transition-all ${
+                  pathname === "/" 
+                    ? "bg-primary/10 text-primary shadow-sm" 
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                }`}
+              >
+                <BarChart2 size={20} strokeWidth={2.5} />
+                <span>Markets</span>
+              </Link>
+              <Link
+                to="/leaderboard"
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-[16px] font-black transition-all ${
+                  pathname === "/leaderboard" 
+                    ? "bg-primary/10 text-primary shadow-sm" 
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                }`}
+              >
+                <Trophy size={20} strokeWidth={2.5} />
+                <span>Leaderboard</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Search */}
+          {showSearch && setSearchQuery && (
+            <div className="flex-1 max-w-lg hidden lg:block relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/60 pointer-events-none" size={18} />
+              <Input
+                className="w-full pl-11 h-12 text-[15px] font-medium bg-secondary/60 border-transparent focus-visible:bg-background focus-visible:border-primary/20 rounded-[1.25rem] shadow-none transition-all"
+                placeholder="Search markets..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex items-center gap-3">
+            {/* Theme toggle */}
+            <button
+              type="button"
+              aria-label="Toggle theme"
+              onClick={(e) => setTheme(isDark ? "light" : "dark", e)}
+              className="h-12 w-12 flex items-center justify-center rounded-2xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all active:scale-95 border border-transparent hover:border-primary/20"
+            >
+              {isDark ? <Sun size={20} /> : <Moon size={20} />}
+            </button>
+
+            {/* Create / Admin */}
+            {user?.role !== "admin" ? (
+              <Button
+                size="lg"
+                className="hidden sm:flex h-12 rounded-[1.25rem] px-6 text-[15px] font-black gap-2.5 shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all active:scale-95"
+                onClick={() =>
+                  runPageLeaveTransition(() => navigate({ to: "/markets/new" }), { className: "page-leaving" })
+                }
+              >
+                <Plus size={20} strokeWidth={3} /> New Market
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                size="lg"
+                className="hidden sm:flex h-12 rounded-[1.25rem] px-6 text-[15px] font-black gap-2.5 border-primary/20 text-primary hover:bg-primary/5 transition-all"
+                onClick={() => navigate({ to: "/" })}
+              >
+                <ShieldCheck size={20} strokeWidth={2.5} /> Admin
+              </Button>
+            )}
+
+            {/* Balance near profile (desktop) */}
+            {user?.role !== "admin" && (
+              <div className="hidden lg:flex items-center gap-2 h-12 px-4 rounded-2xl bg-secondary/55 border border-border/65 shadow-sm">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Balance</span>
+                <span className="text-[15px] font-black text-foreground tabular-nums tracking-tight">
+                  ${user?.balance?.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                </span>
+              </div>
+            )}
+
+            {/* User menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="flex items-center gap-4 h-12 pl-2 pr-5 rounded-full border border-border/60 bg-card hover:border-primary/30 hover:bg-secondary/50 transition-all shadow-sm cursor-pointer active:scale-95 group"
+                >
+                  <div className="w-8 h-8 rounded-full bg-secondary border border-border flex items-center justify-center overflow-hidden flex-shrink-0 group-hover:border-primary/20 transition-colors">
+                    {user?.avatarUrl ? (
+                      <img src={user.avatarUrl} alt={user.username} className="w-full h-full object-cover" />
+                    ) : (
+                      <UserIcon size={16} className="text-muted-foreground" />
+                    )}
+                  </div>
+                  <span className="text-[15px] font-black text-foreground/90 hidden xl:block max-w-[160px] truncate leading-none">
+                    {user?.username}
+                  </span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="w-64 mt-3 p-2 rounded-[1.75rem] border border-border/60 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.5)] bg-card/96 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-200"
+              >
+                <DropdownMenuLabel className="px-4 py-3.5">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-full bg-primary/10 border border-primary/15 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-inner">
+                      {user?.avatarUrl ? (
+                        <img src={user.avatarUrl} alt={user.username} className="w-full h-full object-cover" />
+                      ) : (
+                        <UserIcon size={20} className="text-primary" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-[15px] font-black tracking-tight leading-none mb-1.5">{user?.username}</p>
+                      {user?.role !== "admin" ? (
+                        <p className="text-[13px] text-primary font-black tabular-nums">
+                          ${user?.balance?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </p>
+                      ) : (
+                        <p className="text-[12px] text-muted-foreground font-bold italic">Administrator</p>
+                      )}
+                    </div>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator className="mx-2 my-1 bg-border/50" />
+                <DropdownMenuItem
+                  className="px-4 py-3 rounded-2xl text-[15px] font-bold gap-3 cursor-pointer transition-all duration-200 focus:bg-primary/5 focus:text-primary group"
+                  onClick={() =>
+                    runPageLeaveTransition(() => navigate({ to: "/profile" }), { className: "page-leaving" })
+                  }
+                >
+                  <UserIcon size={18} className="text-muted-foreground group-focus:text-primary transition-colors" /> Profile
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="px-4 py-3 rounded-2xl text-[15px] font-bold gap-3 cursor-pointer transition-all duration-200 focus:bg-primary/5 focus:text-primary group"
+                  onClick={() =>
+                    runPageLeaveTransition(() => navigate({ to: "/settings", search: { from: "settings" } }), {
+                      className: "page-leaving",
+                    })
+                  }
+                >
+                  <Settings size={18} className="text-muted-foreground group-focus:text-primary transition-colors" /> Settings
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="mx-2 my-1 bg-border/50" />
+                <DropdownMenuItem
+                  className="px-4 py-3 rounded-2xl text-[15px] font-bold gap-3 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/5 transition-all duration-200 group"
+                  onClick={() => logout()}
+                >
+                  <LogOut size={18} className="group-focus:rotate-12 transition-transform" /> Sign Out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      </nav>
+    </>
+  );
+}

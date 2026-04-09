@@ -1,59 +1,131 @@
-import { useEffect, useState } from "react";
-import { useParams, useNavigate, createFileRoute } from "@tanstack/react-router";
-import { useAuth } from "@/lib/auth-context";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { api, Market } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { 
+  ShieldCheck,
+  Target,
+  History,
+  Info,
+  CheckCheck,
+  Undo2
+} from "lucide-react";
+import { LoadingScreen } from "@/components/loading-screen";
+import { BackButton } from "@/components/back-button";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from "recharts";
+
+type MarketDetailSearch = {
+  from?: string;
+  outcomeId?: number;
+};
 
 function MarketDetailPage() {
-  const { id } = useParams({ from: "/markets/$id" });
+  const { id: marketId } = Route.useParams();
+  const routeSearch = Route.useSearch();
+  const { user, isAuthenticated, refreshUser } = useAuth();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+
   const [market, setMarket] = useState<Market | null>(null);
+  const [bets, setBets] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedOutcomeId, setSelectedOutcomeId] = useState<number | null>(null);
-  const [betAmount, setBetAmount] = useState("");
+  const [betAmountInput, setBetAmountInput] = useState("");
+  const [selectedOutcomeId, setSelectedOutcomeId] = useState<number | null>(routeSearch.outcomeId || null);
+  const [selectedResolutionOutcomeId, setSelectedResolutionOutcomeId] = useState<number | null>(null);
   const [isBetting, setIsBetting] = useState(false);
+  const outcomeSelectorRef = useRef<HTMLDivElement | null>(null);
+  const bettingCardRef = useRef<HTMLDivElement | null>(null);
+  const stakeInputRef = useRef<HTMLInputElement | null>(null);
 
-  const marketId = parseInt(id, 10);
+  const isAdmin = user?.role === "admin";
+
+  const loadMarket = async () => {
+    try {
+      const idNum = parseInt(marketId);
+      const data = await api.getMarket(idNum);
+      setMarket(data);
+      
+      const betsData = await api.getMarketBets(idNum);
+      setBets(betsData);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load market");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const loadMarket = async () => {
-      try {
-        setIsLoading(true);
-        const data = await api.getMarket(marketId);
-        setMarket(data);
-        if (data.outcomes.length > 0) {
-          setSelectedOutcomeId(data.outcomes[0].id);
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load market details");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     loadMarket();
   }, [marketId]);
 
+  useEffect(() => {
+    if (routeSearch.outcomeId) {
+      setSelectedOutcomeId(routeSearch.outcomeId);
+    }
+  }, [routeSearch.outcomeId]);
+
+  useEffect(() => {
+    if ((!routeSearch.outcomeId && routeSearch.from !== "feed") || isLoading || !market) return;
+
+    // Small delay to ensure the DOM is settled after loading
+    const timer = window.setTimeout(() => {
+      bettingCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      
+      // Focus the input specifically if it was an outcome click
+      if (routeSearch.outcomeId) {
+        window.setTimeout(() => {
+          stakeInputRef.current?.focus();
+        }, 500); 
+      }
+    }, 100);
+
+    return () => window.clearTimeout(timer);
+  }, [isLoading, market, routeSearch.outcomeId, routeSearch.from]);
+
+  useEffect(() => {
+    if (!selectedOutcomeId) return;
+
+    const handleClickOutsideBettingCard = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      const card = bettingCardRef.current;
+      if (!target || !card) return;
+      if (card.contains(target)) return;
+      setSelectedOutcomeId(null);
+    };
+
+    document.addEventListener("click", handleClickOutsideBettingCard);
+    return () => {
+      document.removeEventListener("click", handleClickOutsideBettingCard);
+    };
+  }, [selectedOutcomeId]);
+
   const handlePlaceBet = async () => {
-    if (!selectedOutcomeId || !betAmount) {
-      setError("Please select an outcome and enter a bet amount");
+    if (!isAuthenticated) return navigate({ to: "/auth/login" });
+    if (!selectedOutcomeId) return;
+    if (walletBalance <= 0) {
+      setError("Insufficient balance. Add funds before placing a bet.");
       return;
     }
-
+    if (!isBetAmountValid) {
+      setError("Enter a valid amount greater than 0 and within your balance.");
+      return;
+    }
+    
     try {
       setIsBetting(true);
       setError(null);
-      await api.placeBet(marketId, selectedOutcomeId, parseFloat(betAmount));
-      setBetAmount("");
-      // Reload market to show updated odds
-      const updated = await api.getMarket(marketId);
-      setMarket(updated);
+      await api.placeBet(
+        parseInt(marketId),
+        selectedOutcomeId,
+        parsedBetAmount
+      );
+      await loadMarket();
+      await refreshUser();
+      setSelectedOutcomeId(null);
+      setBetAmountInput("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to place bet");
     } finally {
@@ -61,160 +133,436 @@ function MarketDetailPage() {
     }
   };
 
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 gap-4">
-            <p className="text-muted-foreground">Please log in to view this market</p>
-            <Button onClick={() => navigate({ to: "/auth/login" })}>Login</Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  const handleAdminResolve = async () => {
+    if (!selectedResolutionOutcomeId) return;
+    const outcome = market?.outcomes.find(o => o.id === selectedResolutionOutcomeId);
+    if (!outcome) return;
+    
+    if (!window.confirm(`Resolve this market as "${outcome.title}"? Winnings will be distributed immediately.`)) return;
+    try {
+      setIsLoading(true);
+      await api.resolveMarket(parseInt(marketId), selectedResolutionOutcomeId);
+      loadMarket();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to resolve market");
+      setIsLoading(false);
+    }
+  };
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-muted-foreground">Loading market...</p>
-      </div>
-    );
-  }
+  const handleAdminArchive = async () => {
+    if (!window.confirm("Archive this market? All bets will be refunded.")) return;
+    try {
+      setIsLoading(true);
+      await api.archiveMarket(parseInt(marketId));
+      loadMarket();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to archive market");
+      setIsLoading(false);
+    }
+  };
 
-  if (!market) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 gap-4">
-            <p className="text-destructive">Market not found</p>
-            <Button onClick={() => navigate({ to: "/" })}>Back to Markets</Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  const chartData = useMemo(() => {
+    if (!market) return [];
+    return market.outcomes.map((o, i) => ({
+      name: o.title,
+      amount: o.totalBets,
+      fill: i === 0 ? "var(--color-primary)" : i === 1 ? "var(--color-yes)" : `hsl(${200 + i * 45}, 60%, 55%)`,
+    }));
+  }, [market]);
+
+  const walletBalance = Number(user?.balance || 0);
+  const parsedBetAmount = betAmountInput.trim() === "" ? NaN : Number(betAmountInput);
+  const isBetAmountValid =
+    Number.isFinite(parsedBetAmount) && parsedBetAmount > 0 && parsedBetAmount <= walletBalance;
+  const hasAmountPreview = Number.isFinite(parsedBetAmount) && parsedBetAmount > 0;
+  const futureBalance = hasAmountPreview
+    ? Math.max(0, walletBalance - parsedBetAmount)
+    : walletBalance;
+  const isOverBalance = Number.isFinite(parsedBetAmount) && parsedBetAmount > walletBalance;
+
+  const { potentialWin, multiplier } = useMemo(() => {
+    if (!market || !selectedOutcomeId || !hasAmountPreview) {
+      return { potentialWin: 0, multiplier: 0 };
+    }
+
+    const outcome = market.outcomes.find((o) => o.id === selectedOutcomeId);
+    if (!outcome) return { potentialWin: 0, multiplier: 0 };
+
+    const x = parsedBetAmount;
+    const totalPool = market.totalMarketBets + x;
+    const totalOutcomeBets = outcome.totalBets + x;
+
+    const payout = (x / totalOutcomeBets) * totalPool;
+    const multi = payout / x;
+
+    return { potentialWin: payout, multiplier: multi };
+  }, [market, selectedOutcomeId, parsedBetAmount, hasAmountPreview]);
+
+  const handleBetAmountChange = (value: string) => {
+    const normalizedValue = value.replace(/,/g, ".");
+
+    // Allow empty string so deleting content doesn't force "0".
+    if (normalizedValue === "") {
+      setBetAmountInput("");
+      return;
+    }
+
+    // Currency-like input with up to 2 decimals.
+    if (!/^\d*(\.\d{0,2})?$/.test(normalizedValue)) {
+      return;
+    }
+
+    const withoutLeadingZeros = normalizedValue.replace(/^0+(?=\d)/, "");
+    setBetAmountInput(withoutLeadingZeros);
+  };
+
+  const normalizeBetAmountOnBlur = () => {
+    if (betAmountInput.trim() === "") return;
+
+    const value = Number(betAmountInput);
+    if (!Number.isFinite(value) || value <= 0) {
+      setBetAmountInput("");
+      return;
+    }
+
+    const clamped = Math.min(value, walletBalance);
+    setBetAmountInput(Number(clamped.toFixed(2)).toString());
+  };
+
+  if (isLoading) return <LoadingScreen />;
+  if (!market) return <div className="p-20 text-center"><p className="text-muted-foreground">Market not found</p></div>;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-8">
-      <div className="max-w-3xl mx-auto px-4 space-y-6">
-        {/* Header */}
-        <Button variant="outline" onClick={() => navigate({ to: "/" })}>
-          ← Back
-        </Button>
+    <div className="min-h-[100dvh] bg-background pb-10">
+      <main className="max-w-7xl mx-auto px-6 py-8 md:py-12 relative z-10 space-y-6 pb-32">
+        <div className="mb-4">
+          <BackButton
+            label={routeSearch.from === "profile" ? "Back to Profile" : routeSearch.from === "feed" ? "Back to Feed" : "Back to Markets"}
+            onClick={
+              routeSearch.from === "profile"
+                ? () => navigate({ to: "/profile" })
+                : routeSearch.from === "feed"
+                  ? () => {
+                      sessionStorage.setItem("feed:restorePending", "1");
+                      window.history.back();
+                    }
+                  : undefined
+            }
+          />
+        </div>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-start justify-between">
-              <div className="flex-1">
-                <CardTitle className="text-4xl">{market.title}</CardTitle>
-                {market.description && (
-                  <CardDescription className="text-lg mt-2">{market.description}</CardDescription>
+        <div className="max-w-4xl mx-auto w-full space-y-12">
+          {/* Header - Signature Style */}
+          <div className="space-y-8">
+            <div className="flex flex-col md:flex-row items-baseline justify-between gap-6 border-b border-border/40 pb-5 mb-5">
+              <div className="flex items-center gap-3">
+                {market.category && market.category !== "general" && (
+                  <span className="text-[10px] md:text-[11px] font-black uppercase tracking-widest text-primary px-3 py-1 bg-primary/10 rounded-full">
+                    {market.category}
+                  </span>
                 )}
+                <span className={cn(
+                  "text-[9px] md:text-[10px] font-black uppercase tracking-[0.15em] px-3 py-1 rounded-full border shadow-sm",
+                  market.status === "active" ? "bg-emerald-500 text-white border-emerald-400" : "bg-primary text-white border-primary/50"
+                )}>
+                  {market.status === "active" ? "Open" : "Resolved"}
+                </span>
               </div>
-              <Badge variant={market.status === "active" ? "default" : "secondary"}>
-                {market.status === "active" ? "Active" : "Resolved"}
-              </Badge>
             </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {error && (
-              <div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
-                {error}
-              </div>
-            )}
 
-            {/* Outcomes Display */}
-            <div className="space-y-3">
-              <h3 className="text-lg font-semibold">Outcomes</h3>
-              {market.outcomes.map((outcome) => (
-                <div
-                  key={outcome.id}
-                  className={`p-4 rounded-lg border-2 cursor-pointer transition-colors ${
-                    selectedOutcomeId === outcome.id
-                      ? "border-primary bg-primary/5"
-                      : "border-secondary bg-secondary/5 hover:border-primary/50"
-                  }`}
-                  onClick={() => market.status === "active" && setSelectedOutcomeId(outcome.id)}
-                >
-                  <div className="flex justify-between items-center">
-                    <div className="flex-1">
-                      <h4 className="font-semibold">{outcome.title}</h4>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        Total bets: ${outcome.totalBets.toFixed(2)}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-3xl font-bold text-primary">{outcome.odds}%</p>
-                      <p className="text-xs text-muted-foreground">odds</p>
-                    </div>
-                  </div>
+            <div className="space-y-4">
+              <h1 className="text-4xl md:text-6xl font-black tracking-tighter leading-[1.05] text-foreground">
+                {market.title}
+              </h1>
+              {market.description && (
+                <p className="text-[15px] md:text-xl font-medium text-muted-foreground opacity-85 leading-relaxed max-w-3xl">
+                  {market.description}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+            {/* Left: Stats & Interaction */}
+            <div className="space-y-8">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-card border border-border/40 rounded-3xl p-6 shadow-sm">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60 mb-2">Pool Strength</p>
+                  <p className="text-2xl font-black tabular-nums tracking-tight">${market.totalMarketBets.toLocaleString()}</p>
                 </div>
-              ))}
+                <div className="bg-card border border-border/40 rounded-3xl p-6 shadow-sm">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60 mb-2">Participants</p>
+                  <p className="text-2xl font-black tabular-nums tracking-tight">{bets.length}</p>
+                </div>
+              </div>
+
+              {market.status === "active" ? (
+                <div className="space-y-6">
+                  {!isAdmin && (
+                    <div ref={bettingCardRef}>
+                      <Card 
+                        className="rounded-[2.5rem] border border-border/70 bg-gradient-to-b from-secondary/45 to-secondary/20 shadow-xl overflow-hidden"
+                      >
+                      <CardHeader className="p-8 pb-4">
+                      <CardTitle className="text-xl font-black tracking-tight flex items-center gap-2">
+                         <Target size={20} className="text-primary" /> Cast Prediction
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-8 pt-0 space-y-8">
+                      <div ref={outcomeSelectorRef} className="grid grid-cols-2 gap-3">
+                        {market.outcomes.map((o, i) => (
+                          <Button
+                            key={o.id}
+                            variant="ghost"
+                            onClick={!isAdmin ? () => setSelectedOutcomeId(o.id) : undefined}
+                            className={cn(
+                              "h-16 rounded-2xl border text-[16px] font-semibold tracking-tight transition-colors duration-200 justify-between px-6",
+                              selectedOutcomeId === o.id 
+                                ? "border-border/80 bg-secondary/70 text-foreground/95 font-black"
+                                : "border-border/85 bg-secondary/35 text-muted-foreground/80 hover:bg-secondary/50 hover:text-foreground/90 hover:font-black hover:ring-1 hover:ring-border/35 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
+                              isAdmin && "cursor-default hover:bg-secondary/35 hover:text-muted-foreground/80 hover:font-semibold hover:ring-0"
+                            )}
+                          >
+                            <span>{o.title}</span>
+                            <span className="text-[13px] opacity-60 tabular-nums font-black">
+                              {market.totalMarketBets > 0 
+                                ? Math.round((o.totalBets / market.totalMarketBets) * 100) 
+                                : 50}%
+                            </span>
+                          </Button>
+                        ))}
+                      </div>
+
+                      {!isAdmin && (
+                        <>
+                          <div className="space-y-6">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stake Amount</span>
+                              <div className="text-right">
+                                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/65">
+                                  {hasAmountPreview ? "Your Future Balance" : "Your Balance"}
+                                </p>
+                                {hasAmountPreview ? (
+                                  <div>
+                                    {!isOverBalance && (
+                                      <p className="text-[13px] font-semibold tabular-nums text-foreground/90">
+                                        ${futureBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                      </p>
+                                    )}
+                                    {isOverBalance && (
+                                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-destructive">
+                                        Insufficient funds
+                                      </p>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <p className="text-[13px] font-semibold tabular-nums text-foreground/85">
+                                    ${walletBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="rounded-2xl bg-secondary/28 px-4 py-3">
+                              <label className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground/75">Amount</span>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[15px] font-semibold text-muted-foreground/70">$</span>
+                                  <input
+                                      ref={stakeInputRef}
+                                      type="text"
+                                      inputMode="decimal"
+                                      value={betAmountInput}
+                                      onChange={(e) => handleBetAmountChange(e.target.value)}
+                                      onBlur={normalizeBetAmountOnBlur}
+                                      placeholder="Enter"
+                                      className="w-28 bg-transparent text-right text-[28px] leading-none font-semibold tabular-nums tracking-tight text-foreground outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                    />
+                                </div>
+                              </label>
+                            </div>
+
+                            {selectedOutcomeId && isBetAmountValid && (
+                              <div className="flex items-center justify-between px-2 pt-2 animate-in fade-in slide-in-from-top-1 duration-300">
+                                <div className="space-y-0.5">
+                                  <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500/80">Est. Payout</p>
+                                  <p className="text-xl font-black tabular-nums tracking-tight text-emerald-500">
+                                    ${potentialWin.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  </p>
+                                </div>
+                                <div className="text-right space-y-0.5">
+                                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Multiplier</p>
+                                  <p className="text-[15px] font-black tabular-nums text-foreground/90">
+                                    {multiplier.toFixed(2)}x
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+
+                          </div>
+
+                          <Button
+                            onClick={handlePlaceBet}
+                            disabled={!selectedOutcomeId || isBetting || !isBetAmountValid}
+                            className={cn(
+                              "w-full h-16 rounded-2xl text-base font-semibold tracking-[0.04em] transition-all",
+                              isBetAmountValid
+                                ? "bg-primary text-primary-foreground shadow-[0_16px_34px_-18px_rgba(37,99,235,0.7)] ring-1 ring-primary/35 hover:brightness-110 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-100"
+                                : "bg-primary/72 text-primary-foreground/88 shadow-[0_10px_22px_-18px_rgba(37,99,235,0.35)]",
+                            )}
+                          >
+                            {isBetting ? "Confirming..." : "Publish Bet"}
+                          </Button>
+                        </>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
+
+                  {isAdmin && (
+                    <Card className="rounded-[2.5rem] border border-border/70 bg-gradient-to-b from-secondary/30 to-secondary/10 shadow-xl overflow-hidden">
+                      <CardHeader className="p-8 pb-4">
+                        <CardTitle className="text-xl font-black tracking-tight flex items-center gap-2">
+                          <ShieldCheck size={20} className="text-primary" strokeWidth={2.5} /> Resolution Node
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="p-8 pt-0 space-y-6">
+                        <div className="grid grid-cols-2 gap-3">
+                          {market.outcomes.map((o) => (
+                            <Button
+                              key={o.id}
+                              variant="ghost"
+                              onClick={() => setSelectedResolutionOutcomeId(o.id)}
+                              className={cn(
+                                "h-16 rounded-2xl border text-[16px] font-semibold tracking-tight transition-colors duration-200",
+                                selectedResolutionOutcomeId === o.id 
+                                  ? "border-border/80 bg-secondary/80 text-white font-black shadow-[0_0_15px_-3px_rgba(255,255,255,0.15)]"
+                                  : "border-border/85 bg-secondary/35 text-muted-foreground/80 hover:bg-secondary/50 hover:text-foreground/90 hover:font-black hover:ring-1 hover:ring-border/35 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
+                              )}
+                            >
+                              {o.title}
+                            </Button>
+                          ))}
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 pt-6 border-t border-border/40 mt-auto">
+                          <Button
+                            variant="ghost"
+                            onClick={handleAdminResolve}
+                            disabled={!selectedResolutionOutcomeId || isLoading}
+                            className={cn(
+                              "h-14 md:h-[3.75rem] rounded-2xl text-[12px] md:text-[13px] font-bold uppercase tracking-[0.15em] transition-all gap-2",
+                              selectedResolutionOutcomeId
+                                ? "!bg-blue-800 text-blue-100 border border-blue-500/40 shadow-[0_0_20px_-5px_rgba(29,78,216,0.3)] !hover:bg-blue-700 hover:text-white hover:brightness-110 active:scale-[0.98] disabled:opacity-100"
+                                : "!bg-blue-900/30 text-blue-200/40 border border-blue-500/10 cursor-not-allowed"
+                            )}
+                          >
+                            <CheckCheck size={18} strokeWidth={2.5} className={cn(!selectedResolutionOutcomeId && "opacity-50")} />
+                            {isLoading ? "Wait..." : "Resolve"}
+                          </Button>
+                           <Button
+                              variant="ghost"
+                              onClick={handleAdminArchive}
+                              className="h-14 md:h-[3.75rem] rounded-2xl text-[12px] md:text-[13px] font-bold uppercase tracking-[0.15em] !bg-red-900 text-red-100 border border-red-500/40 shadow-[0_0_20px_-5px_rgba(185,28,28,0.3)] !hover:bg-red-800 hover:text-white hover:brightness-110 active:scale-[0.98] transition-all gap-2"
+                           >
+                              <Undo2 size={18} strokeWidth={2.5} />
+                              Refund
+                           </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              ) : (
+                <div className="bg-yes/5 border border-yes/20 rounded-[2.5rem] p-8 text-center space-y-4">
+                  <div className="w-12 h-12 rounded-2xl bg-yes/10 flex items-center justify-center mx-auto">
+                    <ShieldCheck size={24} className="text-yes" />
+                  </div>
+                  <h3 className="text-xl font-bold uppercase tracking-tighter">Market Concluded</h3>
+                  <p className="text-[13px] font-medium text-muted-foreground opacity-70 italic">
+                    Final Result: {market.outcomes.find(o => o.id === market.resolvedOutcomeId)?.title}
+                  </p>
+                </div>
+              )}
             </div>
 
-            {/* Market Stats */}
-            <div className="rounded-lg p-6 border border-primary/20 bg-primary/5">
-              <p className="text-sm text-muted-foreground mb-1">Total Market Value</p>
-              <p className="text-4xl font-bold text-primary">
-                ${market.totalMarketBets.toFixed(2)}
-              </p>
-            </div>
-
-            {/* Betting Section */}
-            {market.status === "active" && (
-              <Card className="bg-secondary/5">
-                <CardHeader>
-                  <CardTitle>Place Your Bet</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>Selected Outcome</Label>
-                    <div className="p-3 bg-white border border-secondary rounded-md">
-                      {market.outcomes.find((o) => o.id === selectedOutcomeId)?.title ||
-                        "None selected"}
+            {/* Right: Charts & History */}
+            <div className="space-y-8">
+              <div className="bg-card border border-border/40 rounded-[2.5rem] p-8 min-h-[300px] flex flex-col items-center justify-center relative">
+                <p className="absolute top-6 left-8 text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-50">Market Distribution</p>
+                <div className="w-full h-[220px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={chartData}
+                        innerRadius={60}
+                        outerRadius={85}
+                        paddingAngle={5}
+                        dataKey="amount"
+                      >
+                        {chartData.map((entry: any, index: number) => (
+                          <Cell key={`cell-${index}`} fill={entry.fill} stroke="transparent" />
+                        ))}
+                      </Pie>
+                      <RechartsTooltip 
+                        contentStyle={{ borderRadius: '1rem', border: 'none', boxShadow: '0 10px 30px -5px rgba(0,0,0,0.1)' }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex flex-wrap justify-center gap-4 mt-2">
+                  {chartData.map((d: any, i: number) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full" style={{ backgroundColor: d.fill }} />
+                      <span className="text-[11px] font-bold text-muted-foreground uppercase">{d.name}</span>
                     </div>
-                  </div>
+                  ))}
+                </div>
+              </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="betAmount">Bet Amount ($)</Label>
-                    <Input
-                      id="betAmount"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={betAmount}
-                      onChange={(e) => setBetAmount(e.target.value)}
-                      placeholder="Enter amount"
-                      disabled={isBetting}
-                    />
-                  </div>
+              <div className="space-y-4 px-2">
+                <h4 className="text-[14px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                  <History size={14} /> Recent Intel
+                </h4>
+                <div className="space-y-3">
+                  {bets.slice(0, 5).map((bet) => (
+                    <div key={bet.id} className="flex items-center justify-between p-4 rounded-2xl bg-secondary/20 border border-border/10">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-[10px] font-bold">
+                          {bet.username?.[0] || 'U'}
+                        </div>
+                        <span className="text-[13px] font-bold">{bet.username}</span>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[13px] font-black text-foreground">${bet.amount.toLocaleString()}</p>
+                        <p className="text-[9px] font-bold uppercase text-muted-foreground opacity-50">{bet.outcome}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
 
-                  <Button
-                    className="w-full text-lg py-6"
-                    onClick={handlePlaceBet}
-                    disabled={isBetting || !selectedOutcomeId || !betAmount}
-                  >
-                    {isBetting ? "Placing bet..." : "Place Bet"}
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
 
-            {market.status === "resolved" && (
-              <Card>
-                <CardContent className="py-6">
-                  <p className="text-muted-foreground">This market has been resolved.</p>
-                </CardContent>
-              </Card>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+
+          {error && (
+            <div className="p-5 rounded-2xl bg-destructive/10 text-destructive text-[13px] font-black uppercase tracking-widest flex items-center gap-3">
+              <Info size={20} /> {error}
+            </div>
+          )}
+        </div>
+      </main>
     </div>
   );
 }
 
 export const Route = createFileRoute("/markets/$id")({
+  validateSearch: (search: Record<string, unknown>): MarketDetailSearch => {
+    return {
+      from: (search.from as string) || undefined,
+      outcomeId: typeof search.outcomeId === "number" ? search.outcomeId : Number(search.outcomeId) || undefined,
+    };
+  },
   component: MarketDetailPage,
 });
