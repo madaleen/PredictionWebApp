@@ -9,13 +9,16 @@ const db = drizzle(new Database(process.env.DB_FILE_NAME || "database.sqlite"), 
   schema,
 });
 
-const USER_COUNT = 5_000;
-const MARKET_COUNT = 3_000;
+const USER_COUNT = 500;
+const MARKET_COUNT = 200;
 const SHARED_PASSWORD = "password123";
+const ADMIN_USERNAME = "admin";
+const ADMIN_EMAIL = "admin@vertigo.local";
 const USER_INSERT_BATCH_SIZE = 250;
 const BET_INSERT_BATCH_SIZE = 1_000;
 const MARKET_CATEGORIES = [
   "crypto",
+  "ai",
   "sports",
   "politics",
   "business",
@@ -68,6 +71,16 @@ function chunkArray<T>(items: T[], size: number): T[][] {
 }
 
 function createRandomUser(runId: string, index: number): UserInsert {
+  if (index === 1) {
+    return {
+      username: ADMIN_USERNAME,
+      email: ADMIN_EMAIL,
+      passwordHash: "",
+      balance: 10_000,
+      role: "admin",
+    };
+  }
+
   const sex = faker.person.sexType();
   const firstName = faker.person.firstName(sex);
   const lastName = faker.person.lastName();
@@ -84,6 +97,8 @@ function createRandomUser(runId: string, index: number): UserInsert {
     username,
     email: normalizedEmail,
     passwordHash: "",
+    balance: faker.number.int({ min: 500, max: 10_000 }),
+    role: index === 1 ? "admin" : "user",
   };
 }
 
@@ -101,6 +116,10 @@ function createMarketTitle(category: (typeof MARKET_CATEGORIES)[number]) {
       return `Will ${faker.company.name()} launch ${faker.helpers.arrayElement(["an IPO", "a new AI product", "a mobile app", "a subscription tier"])} before Q${faker.number.int({ min: 2, max: 4 })}?`;
     case "science":
       return `Will ${faker.helpers.arrayElement(["fusion", "gene therapy", "battery tech", "space robotics"])} hit ${faker.helpers.arrayElement(["a public milestone", "commercial rollout", "regulatory approval", "a new record"])} this year?`;
+    case "ai":
+      return `Will ${faker.helpers.arrayElement(["OpenAI", "Anthropic", "Tesla", "Google"])} release ${faker.helpers.arrayElement(["GPT-5", "Claude 4", "FSD v13", "Gemini 2.5"])} by ${faker.date
+        .soon({ days: 120 })
+        .toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}?`;
     case "weather":
       return `Will ${faker.location.city()} record ${faker.helpers.arrayElement(["rain", "snow", "temperatures above 35C", "temperatures below -5C"])} this month?`;
   }
@@ -118,6 +137,8 @@ function createMarketDescription(category: (typeof MARKET_CATEGORIES)[number]) {
       return "A company milestone market focused on launches, capital events, or other business developments.";
     case "science":
       return "A research and innovation market driven by publicly reported breakthroughs and milestones.";
+    case "ai":
+      return "Speculation on the next major milestone in artificial intelligence and corporate product launches.";
     case "weather":
       return "A weather market tied to publicly recorded local conditions over a defined time window.";
   }
@@ -150,14 +171,15 @@ function createMarketOutcomes(category: (typeof MARKET_CATEGORIES)[number]) {
   return faker.helpers.arrayElement([YES_NO_OUTCOMES, ["Yes", "No", "Unclear"]]);
 }
 
-function createRandomMarket(): GeneratedMarket {
+function createRandomMarket(): GeneratedMarket & { category: string; assetSymbol?: string } {
   const category = faker.helpers.arrayElement(MARKET_CATEGORIES);
 
   return {
     title: createMarketTitle(category),
-    description: createMarketDescription(category),
+    description: createMarketDescription(category) || "",
     status: faker.helpers.arrayElement(MARKET_STATUS_OPTIONS),
-    outcomes: createMarketOutcomes(category),
+    outcomes: [...createMarketOutcomes(category)],
+    category,
   };
 }
 
@@ -197,10 +219,11 @@ async function insertUsers() {
     username: user.username,
     email: user.email,
     password: SHARED_PASSWORD,
-    remainingBalance: faker.number.int({ min: 500, max: 10_000 }),
+    remainingBalance: user.balance,
   }));
 
   console.log(`Created ${seededUsers.length} users.`);
+  console.log(`Admin login: ${ADMIN_EMAIL} / ${SHARED_PASSWORD}`);
 
   return seededUsers;
 }
@@ -211,18 +234,54 @@ async function insertMarkets(users: SeededUser[]) {
   const createdMarkets: CreatedMarket[] = [];
   let createdOutcomeCount = 0;
 
-  for (let index = 0; index < MARKET_COUNT; index++) {
-    const marketData = createRandomMarket();
+  // 1. Insert specific "Real Data" markets first to guarantee their existence
+  const realMarkets = [
+    {
+      title: "Will Bitcoin (BTC) cross $120,000 by June 2026?",
+      description: "Based on the official Binance BTC/USDT price feed. High volatility expected.",
+      category: "crypto",
+      assetSymbol: "BTC",
+      status: "active" as MarketStatus,
+      outcomes: ["Yes", "No"],
+    },
+    {
+      title: "Will Polkadot (DOT) reach $15 by end of year?",
+      description: "Based on the official Binance DOT/USDT price history.",
+      category: "crypto",
+      assetSymbol: "DOT",
+      status: "active" as MarketStatus,
+      outcomes: ["Yes", "No"],
+    },
+    {
+      title: "Will NVIDIA trade above $1,500 by Q4 2026?",
+      description: "Market follows NVDA asset performance. High-conviction AI sentiment.",
+      category: "ai",
+      assetSymbol: "NVDA",
+      status: "active" as MarketStatus,
+      outcomes: ["Yes", "No"],
+    },
+  ];
+
+  const allMarketsToInsert = [...realMarkets];
+  for (let i = 0; i < MARKET_COUNT - realMarkets.length; i++) {
+    allMarketsToInsert.push(createRandomMarket() as any);
+  }
+
+  for (const marketData of allMarketsToInsert) {
     const creator = faker.helpers.arrayElement(users);
-    const marketInsert: MarketInsert = {
+    const marketInsert: MarketInsert & { assetSymbol?: string; category?: string } = {
       title: marketData.title,
       description: marketData.description,
       status: marketData.status,
       createdBy: creator.id,
+      assetSymbol: (marketData as any).assetSymbol,
+      category: (marketData as any).category || "general",
     };
 
     const [createdMarket] = await db.insert(schema.marketsTable).values(marketInsert).returning();
-    const outcomeValues: MarketOutcomeInsert[] = marketData.outcomes.map((title, position) => ({
+    if (!createdMarket) continue;
+
+    const outcomeValues: MarketOutcomeInsert[] = marketData.outcomes.map((title: string, position: number) => ({
       marketId: createdMarket.id,
       title,
       position,
@@ -241,7 +300,13 @@ async function insertMarkets(users: SeededUser[]) {
 
       await db
         .update(schema.marketsTable)
-        .set({ resolvedOutcomeId })
+        .set({
+          resolvedOutcomeId,
+          resolvedAt: faker.date.between({
+            from: createdMarket.createdAt,
+            to: new Date(),
+          }),
+        })
         .where(eq(schema.marketsTable.id, createdMarket.id));
     }
 
@@ -252,8 +317,8 @@ async function insertMarkets(users: SeededUser[]) {
       outcomeIds,
     });
 
-    if ((index + 1) % 100 === 0 || index === MARKET_COUNT - 1) {
-      console.log(`  ${index + 1}/${MARKET_COUNT} markets created`);
+    if (createdMarkets.length % 100 === 0 || createdMarkets.length === allMarketsToInsert.length) {
+      console.log(`  ${createdMarkets.length}/${allMarketsToInsert.length} markets created`);
     }
   }
 

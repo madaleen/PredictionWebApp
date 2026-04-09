@@ -1,10 +1,8 @@
 import {
-  int,
   sqliteTable,
   text,
   real,
   integer,
-  primaryKey,
   uniqueIndex,
   index,
 } from "drizzle-orm/sqlite-core";
@@ -18,6 +16,13 @@ export const usersTable = sqliteTable(
     username: text("username").notNull().unique(),
     email: text("email").notNull().unique(),
     passwordHash: text("password_hash").notNull(),
+    balance: real("balance").notNull().default(1000),
+    role: text("role", { enum: ["user", "admin"] })
+      .notNull()
+      .default("user"),
+    apiKey: text("api_key").unique(),
+    avatarUrl: text("avatar_url"),
+    bio: text("bio"),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
       .$defaultFn(() => new Date()),
@@ -28,6 +33,7 @@ export const usersTable = sqliteTable(
   (table) => ({
     usernameIdx: uniqueIndex("users_username_idx").on(table.username),
     emailIdx: uniqueIndex("users_email_idx").on(table.email),
+    apiKeyIdx: uniqueIndex("users_api_key_idx").on(table.apiKey),
   }),
 );
 
@@ -48,6 +54,10 @@ export const marketsTable = sqliteTable(
       .notNull()
       .$defaultFn(() => new Date()),
     resolvedOutcomeId: integer("resolved_outcome_id"),
+    resolvedAt: integer("resolved_at", { mode: "timestamp" }),
+    expiresAt: integer("expires_at", { mode: "timestamp" }),
+    assetSymbol: text("asset_symbol"),
+    category: text("category").notNull().default("general"),
   },
   (table) => ({
     createdByIdx: index("markets_created_by_idx").on(table.createdBy),
@@ -97,10 +107,31 @@ export const betsTable = sqliteTable(
   }),
 );
 
+// Audit logs table
+export const auditLogsTable = sqliteTable(
+  "audit_logs",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    actorUserId: integer("actor_user_id").references(() => usersTable.id),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: integer("entity_id"),
+    metadata: text("metadata"),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => ({
+    actorUserIdIdx: index("audit_logs_actor_user_id_idx").on(table.actorUserId),
+    entityTypeIdx: index("audit_logs_entity_type_idx").on(table.entityType),
+    createdAtIdx: index("audit_logs_created_at_idx").on(table.createdAt),
+  }),
+);
+
 // Relations
 export const usersRelations = relations(usersTable, ({ many }) => ({
   createdMarkets: many(marketsTable, { relationName: "createdBy" }),
-  bets: many(betsTable, { relationName: "bets" }),
+  bets: many(betsTable, { relationName: "user_bets" }),
 }));
 
 export const marketsRelations = relations(marketsTable, ({ one, many }) => ({
@@ -110,7 +141,7 @@ export const marketsRelations = relations(marketsTable, ({ one, many }) => ({
     relationName: "createdBy",
   }),
   outcomes: many(marketOutcomesTable, { relationName: "outcomes" }),
-  bets: many(betsTable, { relationName: "bets" }),
+  bets: many(betsTable, { relationName: "market_bets" }),
   resolvedOutcome: one(marketOutcomesTable, {
     fields: [marketsTable.resolvedOutcomeId],
     references: [marketOutcomesTable.id],
@@ -123,23 +154,30 @@ export const marketOutcomesRelations = relations(marketOutcomesTable, ({ one, ma
     references: [marketsTable.id],
     relationName: "outcomes",
   }),
-  bets: many(betsTable, { relationName: "bets" }),
+  bets: many(betsTable, { relationName: "outcome_bets" }),
 }));
 
 export const betsRelations = relations(betsTable, ({ one }) => ({
   user: one(usersTable, {
     fields: [betsTable.userId],
     references: [usersTable.id],
-    relationName: "bets",
+    relationName: "user_bets",
   }),
   market: one(marketsTable, {
     fields: [betsTable.marketId],
     references: [marketsTable.id],
-    relationName: "bets",
+    relationName: "market_bets",
   }),
   outcome: one(marketOutcomesTable, {
     fields: [betsTable.outcomeId],
     references: [marketOutcomesTable.id],
-    relationName: "bets",
+    relationName: "outcome_bets",
+  }),
+}));
+
+export const auditLogsRelations = relations(auditLogsTable, ({ one }) => ({
+  actor: one(usersTable, {
+    fields: [auditLogsTable.actorUserId],
+    references: [usersTable.id],
   }),
 }));

@@ -5,6 +5,51 @@ import db from "../src/db";
 
 const BASE = "http://localhost";
 
+type AuthSuccessResponse = {
+  id: number;
+  username: string;
+  email: string;
+  token: string;
+};
+
+type ErrorListResponse = {
+  errors: Array<{ field: string; message: string }>;
+};
+
+type MarketResponse = {
+  id: number;
+  title: string;
+  description?: string | null;
+  outcomes: Array<{ id: number; title: string }>;
+};
+
+type BetResponse = {
+  id: number;
+  userId: number;
+  marketId: number;
+  outcomeId: number;
+  amount: number;
+};
+
+type NotFoundResponse = {
+  error: string;
+};
+
+type ProfileResponse = {
+  user: {
+    id: number;
+    username: string;
+    email?: string;
+    avatarUrl?: string | null;
+    bio?: string | null;
+  };
+  bets: Array<unknown>;
+};
+
+async function readJson<T>(res: Response): Promise<T> {
+  return (await res.json()) as T;
+}
+
 // Shared state across tests (populated by earlier tests, consumed by later ones)
 let authToken: string;
 let userId: number;
@@ -31,7 +76,7 @@ describe("Auth", () => {
     );
 
     expect(res.status).toBe(201);
-    const data = await res.json();
+    const data = await readJson<AuthSuccessResponse>(res);
     expect(data.id).toBeDefined();
     expect(data.username).toBe(username);
     expect(data.email).toBe(email);
@@ -63,7 +108,7 @@ describe("Auth", () => {
     );
 
     expect(res.status).toBe(400);
-    const data = await res.json();
+    const data = await readJson<ErrorListResponse>(res);
     expect(data.errors.length).toBeGreaterThan(0);
   });
 
@@ -77,7 +122,7 @@ describe("Auth", () => {
     );
 
     expect(res.status).toBe(200);
-    const data = await res.json();
+    const data = await readJson<AuthSuccessResponse>(res);
     expect(data.id).toBe(userId);
     expect(data.token).toBeDefined();
   });
@@ -128,13 +173,13 @@ describe("Markets", () => {
     );
 
     expect(res.status).toBe(201);
-    const data = await res.json();
+    const data = await readJson<MarketResponse>(res);
     expect(data.id).toBeDefined();
     expect(data.title).toBe("Will it rain tomorrow?");
     expect(data.outcomes).toHaveLength(2);
 
     marketId = data.id;
-    outcomeId = data.outcomes[0].id;
+    outcomeId = data.outcomes[0]!.id;
   });
 
   it("POST /api/markets — validates input", async () => {
@@ -150,7 +195,7 @@ describe("Markets", () => {
     );
 
     expect(res.status).toBe(400);
-    const data = await res.json();
+    const data = await readJson<ErrorListResponse>(res);
     expect(data.errors.length).toBeGreaterThan(0);
   });
 
@@ -158,19 +203,28 @@ describe("Markets", () => {
     const res = await app.handle(new Request(`${BASE}/api/markets`));
 
     expect(res.status).toBe(200);
-    const data = await res.json();
+    const data = await readJson<MarketResponse[]>(res);
     expect(Array.isArray(data)).toBe(true);
     expect(data.length).toBeGreaterThan(0);
-    expect(data[0].id).toBeDefined();
-    expect(data[0].title).toBeDefined();
-    expect(data[0].outcomes).toBeDefined();
+    expect(data[0]).toBeDefined();
+    expect(data[0]!.id).toBeDefined();
+    expect(data[0]!.title).toBeDefined();
+    expect(data[0]!.outcomes).toBeDefined();
+  });
+
+  it("GET /api/markets — ignores invalid sortBy safely", async () => {
+    const res = await app.handle(new Request(`${BASE}/api/markets?sortBy=__bad_field__&order=asc&page=1&limit=20`));
+
+    expect(res.status).toBe(200);
+    const data = await readJson<MarketResponse[]>(res);
+    expect(Array.isArray(data)).toBe(true);
   });
 
   it("GET /api/markets/:id — returns market detail", async () => {
     const res = await app.handle(new Request(`${BASE}/api/markets/${marketId}`));
 
     expect(res.status).toBe(200);
-    const data = await res.json();
+    const data = await readJson<MarketResponse>(res);
     expect(data.id).toBe(marketId);
     expect(data.title).toBe("Will it rain tomorrow?");
     expect(data.description).toBe("Weather prediction");
@@ -210,7 +264,7 @@ describe("Bets", () => {
     );
 
     expect(res.status).toBe(201);
-    const data = await res.json();
+    const data = await readJson<BetResponse>(res);
     expect(data.id).toBeDefined();
     expect(data.userId).toBe(userId);
     expect(data.marketId).toBe(marketId);
@@ -231,8 +285,82 @@ describe("Bets", () => {
     );
 
     expect(res.status).toBe(400);
-    const data = await res.json();
-    expect(data.errors.length).toBeGreaterThan(0);
+    const data = await readJson<{ errors?: Array<unknown>; error?: string }>(res);
+    expect(Boolean(data.error) || Boolean(data.errors?.length)).toBe(true);
+  });
+});
+
+describe("Users", () => {
+  const updatedAvatarUrl = "https://cdn.example.com/avatar-test.png";
+  const updatedBio = "Prediction builder and market analyst.";
+
+  it("PATCH /api/users/profile — updates avatar and bio", async () => {
+    const res = await app.handle(
+      new Request(`${BASE}/api/users/profile`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          avatarUrl: updatedAvatarUrl,
+          bio: updatedBio,
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(200);
+  });
+
+  it("GET /api/users/profile — returns persisted avatar and bio", async () => {
+    const res = await app.handle(
+      new Request(`${BASE}/api/users/profile`, {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const data = await readJson<ProfileResponse>(res);
+    expect(data.user.id).toBe(userId);
+    expect(data.user.avatarUrl).toBe(updatedAvatarUrl);
+    expect(data.user.bio).toBe(updatedBio);
+  });
+
+  it("PATCH /api/users/profile — validates bio length", async () => {
+    const res = await app.handle(
+      new Request(`${BASE}/api/users/profile`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          bio: "x".repeat(281),
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(400);
+    const data = await readJson<{ errors?: Array<unknown>; error?: string }>(res);
+    expect(Boolean(data.error) || Boolean(data.errors?.length)).toBe(true);
+  });
+
+  it("GET /api/users/profile/:id — returns 400 for invalid id", async () => {
+    const res = await app.handle(new Request(`${BASE}/api/users/profile/not-a-number`));
+
+    expect(res.status).toBe(400);
+    const data = await readJson<{ error?: string }>(res);
+    expect(data.error).toBeDefined();
+  });
+
+  it("GET /api/users/profile/:id — returns 404 for unknown user", async () => {
+    const res = await app.handle(new Request(`${BASE}/api/users/profile/999999`));
+
+    expect(res.status).toBe(404);
+    const data = await readJson<{ error?: string }>(res);
+    expect(data.error).toBe("User not found");
   });
 });
 
@@ -241,7 +369,7 @@ describe("Error handling", () => {
     const res = await app.handle(new Request(`${BASE}/nonexistent`));
 
     expect(res.status).toBe(404);
-    const data = await res.json();
+    const data = await readJson<NotFoundResponse>(res);
     expect(data.error).toBe("Not found");
   });
 });

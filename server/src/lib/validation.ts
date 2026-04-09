@@ -3,6 +3,8 @@ export interface ValidationError {
   message: string;
 }
 
+export const MAX_USERNAME_LENGTH = 18;
+
 /**
  * Validate registration input
  */
@@ -17,6 +19,11 @@ export function validateRegistration(
     errors.push({
       field: "username",
       message: "Username must be at least 3 characters",
+    });
+  } else if (username.length > MAX_USERNAME_LENGTH) {
+    errors.push({
+      field: "username",
+      message: `Username must be at most ${MAX_USERNAME_LENGTH} characters`,
     });
   }
 
@@ -106,6 +113,65 @@ export function validateBet(amount: number | string): ValidationError[] {
       field: "amount",
       message: "Bet amount must be a positive number",
     });
+  }
+
+  return errors;
+}
+
+/**
+ * Validate profile update input
+ */
+export function validateProfileUpdate(
+  username?: string,
+  avatarUrl?: string,
+  bio?: string,
+): ValidationError[] {
+  const errors: ValidationError[] = [];
+
+  if (username !== undefined) {
+    const trimmedUsername = username.trim();
+    if (trimmedUsername.length < 3 || trimmedUsername.length > MAX_USERNAME_LENGTH) {
+      errors.push({
+        field: "username",
+        message: `Username must be between 3 and ${MAX_USERNAME_LENGTH} characters`,
+      });
+    }
+
+    if (!/^[a-zA-Z0-9_.-]+$/.test(trimmedUsername)) {
+      errors.push({
+        field: "username",
+        message: "Username can only contain letters, numbers, underscores, dots, and hyphens",
+      });
+    }
+  }
+
+  if (avatarUrl !== undefined) {
+    const trimmedAvatar = avatarUrl.trim();
+    if (trimmedAvatar.length > 200000) {
+      errors.push({
+        field: "avatarUrl",
+        message: "Avatar payload is too large",
+      });
+    }
+
+    const isRemoteUrl = /^https?:\/\/.+/i.test(trimmedAvatar);
+    const isDataUri = /^data:image\/[a-zA-Z0-9+.-]+;base64,/.test(trimmedAvatar);
+
+    if (trimmedAvatar.length > 0 && !isRemoteUrl && !isDataUri) {
+      errors.push({
+        field: "avatarUrl",
+        message: "Avatar must be an http(s) URL or base64 image data URI",
+      });
+    }
+  }
+
+  if (bio !== undefined) {
+    if (bio.trim().length > 280) {
+      errors.push({
+        field: "bio",
+        message: "Bio must be at most 280 characters",
+      });
+    }
   }
 
   return errors;

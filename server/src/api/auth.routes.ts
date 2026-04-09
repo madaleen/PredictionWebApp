@@ -7,6 +7,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
       username: t.String(),
       email: t.String(),
       password: t.String(),
+      inviteCode: t.Optional(t.String()),
     }),
   })
   .post("/login", handleLogin, {

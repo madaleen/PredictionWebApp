@@ -1,15 +1,33 @@
 import { Elysia, t } from "elysia";
 import { authMiddleware } from "../middleware/auth.middleware";
-import { handleCreateMarket, handleListMarkets, handleGetMarket, handlePlaceBet } from "./handlers";
+import { handleCreateMarket, handleListMarkets, handleGetMarketStats, handleGetMarket, handlePlaceBet, handleResolveMarket, handleArchiveMarket, handleGetMarketBets, handleUpdateMarketExpiry } from "./handlers";
 
 export const marketRoutes = new Elysia({ prefix: "/api/markets" })
   .use(authMiddleware)
   .get("/", handleListMarkets, {
     query: t.Object({
       status: t.Optional(t.String()),
+      category: t.Optional(t.String()),
+      search: t.Optional(t.String()),
+      sortBy: t.Optional(t.String()),
+      order: t.Optional(t.String()),
+      page: t.Optional(t.Numeric()),
+      limit: t.Optional(t.Numeric()),
+    }),
+  })
+  .get("/stats", handleGetMarketStats, {
+    query: t.Object({
+      status: t.Optional(t.String()),
+      category: t.Optional(t.String()),
+      search: t.Optional(t.String()),
     }),
   })
   .get("/:id", handleGetMarket, {
+    params: t.Object({
+      id: t.Numeric(),
+    }),
+  })
+  .get("/:id/bets", handleGetMarketBets, {
     params: t.Object({
       id: t.Numeric(),
     }),
@@ -30,6 +48,8 @@ export const marketRoutes = new Elysia({ prefix: "/api/markets" })
             title: t.String(),
             description: t.Optional(t.String()),
             outcomes: t.Array(t.String()),
+            expiresAt: t.Optional(t.String()),
+            category: t.Optional(t.String()),
           }),
         })
         .post("/:id/bets", handlePlaceBet, {
@@ -39,6 +59,27 @@ export const marketRoutes = new Elysia({ prefix: "/api/markets" })
           body: t.Object({
             outcomeId: t.Number(),
             amount: t.Number(),
+          }),
+        })
+        .post("/:id/resolve", handleResolveMarket, {
+          params: t.Object({
+            id: t.Numeric(),
+          }),
+          body: t.Object({
+            outcomeId: t.Number(),
+          }),
+        })
+        .post("/:id/archive", handleArchiveMarket, {
+          params: t.Object({
+            id: t.Numeric(),
+          }),
+        })
+        .patch("/:id/expiry", handleUpdateMarketExpiry, {
+          params: t.Object({
+            id: t.Numeric(),
+          }),
+          body: t.Object({
+            expiresAt: t.Optional(t.Nullable(t.String())),
           }),
         }),
   );
