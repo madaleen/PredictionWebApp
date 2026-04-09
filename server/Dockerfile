@@ -15,4 +15,4 @@ ENV PORT=4001
 
 EXPOSE 4001
 
-CMD ["/app/docker-entrypoint.sh"]
+CMD ["sh", "/app/docker-entrypoint.sh"]
