@@ -253,127 +253,126 @@ export async function handleListMarkets({
   };
 }) {
   const allowedSortBy = new Set([
-    "createdAt",
-    "expiresAt",
-    "title",
-    "totalMarketBets",
-    "participantCount",
-  ]);
+      "createdAt",
+      "expiresAt",
+      "title",
+      "totalMarketBets",
+      "participantCount",
+    ]);
 
-  const statusFilter = query.status || "active";
-  const categoryFilter = query.category?.trim().toLowerCase();
-  const searchFilter = query.search?.trim().toLowerCase();
-  const sortBy = allowedSortBy.has(query.sortBy || "") ? (query.sortBy as string) : "createdAt";
-  const order = query.order || "desc";
-  const page = Math.max(1, Number(query.page) || 1);
-  const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
-  const offset = (page - 1) * limit;
-  const requiresDerivedSort = sortBy === "totalMarketBets" || sortBy === "participantCount";
+    const statusFilter = query.status || "active";
+    const categoryFilter = query.category?.trim().toLowerCase();
+    const searchFilter = query.search?.trim().toLowerCase();
+    const sortBy = allowedSortBy.has(query.sortBy || "") ? (query.sortBy as string) : "createdAt";
+    const order = query.order || "desc";
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
+    const offset = (page - 1) * limit;
+    const requiresDerivedSort = sortBy === "totalMarketBets" || sortBy === "participantCount";
 
-  const dbSortBy = ["totalMarketBets", "participantCount"].includes(sortBy) ? "createdAt" : sortBy;
+    const dbSortBy = ["totalMarketBets", "participantCount"].includes(sortBy) ? "createdAt" : sortBy;
 
-  const whereConditions = [eq(marketsTable.status, statusFilter as any)];
+    const whereConditions = [eq(marketsTable.status, statusFilter as any)];
 
-  if (categoryFilter && categoryFilter !== "all") {
-    whereConditions.push(eq(marketsTable.category, categoryFilter as any));
-  }
+    if (categoryFilter && categoryFilter !== "all" && categoryFilter !== "general") {
+      whereConditions.push(eq(marketsTable.category, categoryFilter as any));
+    }
 
-  if (searchFilter) {
-    whereConditions.push(sql`lower(${marketsTable.title}) like ${`%${searchFilter}%`}` as any);
-  }
+    if (searchFilter) {
+      whereConditions.push(sql`lower(${marketsTable.title}) like ${`%${searchFilter}%`}`);
+    }
 
-  const whereClause = and(...whereConditions);
+    const whereClause = and(...whereConditions);
 
-  // Count total for pagination
-  const allMarketsForCount = await db.query.marketsTable.findMany({
-    where: whereClause,
-    columns: { id: true },
-  });
-  const total = allMarketsForCount.length;
+    // Count total for pagination
+    const allMarketsForCount = await db.query.marketsTable.findMany({
+      where: whereClause,
+      columns: { id: true },
+    });
+    const total = allMarketsForCount.length;
 
-  const markets = await db.query.marketsTable.findMany({
-    where: whereClause,
-    ...(requiresDerivedSort ? {} : { limit, offset }),
-    with: {
-      creator: {
-        columns: { username: true },
+    const markets = await db.query.marketsTable.findMany({
+      where: whereClause,
+      ...(requiresDerivedSort ? {} : { limit, offset }),
+      with: {
+        creator: {
+          columns: { username: true },
+        },
+        outcomes: {
+          orderBy: (outcomes, { asc }) => asc(outcomes.position),
+        },
+        bets: true,
       },
-      outcomes: {
-        orderBy: (outcomes, { asc }) => asc(outcomes.position),
-      },
-      bets: true,
-    },
-    orderBy: (markets, { asc, desc }) =>
-      order === "asc" ? asc((markets as any)[dbSortBy]) : desc((markets as any)[dbSortBy]),
-  });
-
-  const enrichedMarkets = markets.map((market) => {
-    const betsPerOutcome = market.outcomes.map((outcome) => {
-      const totalAmount = market.bets
-        .filter((b) => b.outcomeId === outcome.id)
-        .reduce((sum: number, b) => sum + b.amount, 0);
-      return { outcomeId: outcome.id, totalBets: totalAmount };
+      orderBy: (markets, { asc, desc }) =>
+        order === "asc" ? asc((markets as any)[dbSortBy]) : desc((markets as any)[dbSortBy]),
     });
 
-    const totalMarketBets = betsPerOutcome.reduce((sum: number, b) => sum + b.totalBets, 0);
-    const participantCount = new Set(market.bets.map((b) => b.userId)).size;
+    const enrichedMarkets = markets.map((market) => {
+      const betsPerOutcome = market.outcomes.map((outcome) => {
+        const totalAmount = market.bets
+          .filter((b) => b.outcomeId === outcome.id)
+          .reduce((sum: number, b) => sum + b.amount, 0);
+        return { outcomeId: outcome.id, totalBets: totalAmount };
+      });
+
+      const totalMarketBets = betsPerOutcome.reduce((sum: number, b) => sum + b.totalBets, 0);
+      const participantCount = new Set(market.bets.map((b) => b.userId)).size;
+
+      return {
+        id: market.id,
+        title: market.title,
+        status: market.status,
+        creator: market.creator?.username,
+        createdAt: market.createdAt,
+        expiresAt: market.expiresAt,
+        isExpired: market.expiresAt ? new Date() > new Date(market.expiresAt) : false,
+        outcomes: market.outcomes.map((outcome) => {
+          const outcomeBets = betsPerOutcome.find((b) => b.outcomeId === outcome.id)?.totalBets || 0;
+          const odds =
+            totalMarketBets > 0 ? Number(((outcomeBets / totalMarketBets) * 100).toFixed(2)) : 0;
+
+          const participantsForOutcome = new Set(market.bets.filter(b => b.outcomeId === outcome.id).map(b => b.userId)).size;
+          const sentiment = totalMarketBets > 0
+            ? Number((odds * 0.8 + (participantsForOutcome / Math.max(1, participantCount)) * 20).toFixed(2))
+            : 50;
+
+          return {
+            id: outcome.id,
+            title: outcome.title,
+            odds,
+            totalBets: outcomeBets,
+            likelihood: sentiment,
+          };
+        }),
+        totalMarketBets,
+        participantCount,
+        assetSymbol: market.assetSymbol,
+        category: market.category,
+        resolvedOutcomeId: market.resolvedOutcomeId,
+      };
+    });
+
+    if (sortBy === "totalMarketBets") {
+      enrichedMarkets.sort((a, b) =>
+        order === "asc" ? a.totalMarketBets - b.totalMarketBets : b.totalMarketBets - a.totalMarketBets,
+      );
+    } else if (sortBy === "participantCount") {
+      enrichedMarkets.sort((a, b) =>
+        order === "asc" ? a.participantCount - b.participantCount : b.participantCount - a.participantCount,
+      );
+    }
+
+    const paginatedMarkets = requiresDerivedSort ? enrichedMarkets.slice(offset, offset + limit) : enrichedMarkets;
 
     return {
-      id: market.id,
-      title: market.title,
-      status: market.status,
-      creator: market.creator?.username,
-      createdAt: market.createdAt,
-      expiresAt: market.expiresAt,
-      isExpired: market.expiresAt ? new Date() > new Date(market.expiresAt) : false,
-      outcomes: market.outcomes.map((outcome) => {
-        const outcomeBets = betsPerOutcome.find((b) => b.outcomeId === outcome.id)?.totalBets || 0;
-        const odds =
-          totalMarketBets > 0 ? Number(((outcomeBets / totalMarketBets) * 100).toFixed(2)) : 0;
-
-        const participantsForOutcome = new Set(market.bets.filter(b => b.outcomeId === outcome.id).map(b => b.userId)).size;
-        const sentiment = totalMarketBets > 0
-          ? Number((odds * 0.8 + (participantsForOutcome / Math.max(1, participantCount)) * 20).toFixed(2))
-          : 50;
-
-        return {
-          id: outcome.id,
-          title: outcome.title,
-          odds,
-          totalBets: outcomeBets,
-          likelihood: sentiment,
-        };
-      }),
-      totalMarketBets,
-      participantCount,
-      assetSymbol: market.assetSymbol,
-      category: market.category,
-      resolvedOutcomeId: market.resolvedOutcomeId,
+      markets: paginatedMarkets,
+      pagination: {
+        page,
+        limit,
+        total,
+        hasMore: offset + limit < total,
+      },
     };
-  });
-
-  // Handle complex sorting that can't be done in Drizzle top-level query easily
-  if (sortBy === "totalMarketBets") {
-    enrichedMarkets.sort((a, b) =>
-      order === "asc" ? a.totalMarketBets - b.totalMarketBets : b.totalMarketBets - a.totalMarketBets,
-    );
-  } else if (sortBy === "participantCount") {
-    enrichedMarkets.sort((a, b) =>
-      order === "asc" ? a.participantCount - b.participantCount : b.participantCount - a.participantCount,
-    );
-  }
-
-  const paginatedMarkets = requiresDerivedSort ? enrichedMarkets.slice(offset, offset + limit) : enrichedMarkets;
-
-  return {
-    markets: paginatedMarkets,
-    pagination: {
-      page,
-      limit,
-      total,
-      hasMore: offset + limit < total,
-    },
-  };
 }
 
 export async function handleGetMarketStats({
@@ -386,54 +385,54 @@ export async function handleGetMarketStats({
   };
 }) {
   const statusFilter = query.status || "active";
-  const categoryFilter = query.category?.trim().toLowerCase();
-  const searchFilter = query.search?.trim().toLowerCase();
+    const categoryFilter = query.category?.trim().toLowerCase();
+    const searchFilter = query.search?.trim().toLowerCase();
 
-  const whereConditions = [eq(marketsTable.status, statusFilter as any)];
+    const whereConditions = [eq(marketsTable.status, statusFilter as any)];
 
-  if (categoryFilter && categoryFilter !== "all") {
-    whereConditions.push(eq(marketsTable.category, categoryFilter as any));
-  }
+    if (categoryFilter && categoryFilter !== "all" && categoryFilter !== "general") {
+      whereConditions.push(eq(marketsTable.category, categoryFilter as any));
+    }
 
-  if (searchFilter) {
-    whereConditions.push(sql`lower(${marketsTable.title}) like ${`%${searchFilter}%`}` as any);
-  }
+    if (searchFilter) {
+      whereConditions.push(sql`lower(${marketsTable.title}) like ${`%${searchFilter}%`}`);
+    }
 
-  const whereClause = and(...whereConditions);
+    const whereClause = and(...whereConditions);
 
-  const filteredMarkets = await db.query.marketsTable.findMany({
-    where: whereClause,
-    columns: {
-      id: true,
-    },
-  });
+    const filteredMarkets = await db.query.marketsTable.findMany({
+      where: whereClause,
+      columns: {
+        id: true,
+      },
+    });
 
-  const marketIds = filteredMarkets.map((market) => market.id);
+    const marketIds = filteredMarkets.map((market) => market.id);
 
-  if (marketIds.length === 0) {
+    if (marketIds.length === 0) {
+      return {
+        totalMarkets: 0,
+        totalVolume: 0,
+        totalParticipants: 0,
+      };
+    }
+
+    const marketBets = await db.query.betsTable.findMany({
+      where: inArray(betsTable.marketId, marketIds),
+      columns: {
+        amount: true,
+        userId: true,
+      },
+    });
+
+    const totalVolume = marketBets.reduce((sum, bet) => sum + bet.amount, 0);
+    const totalParticipants = new Set(marketBets.map((bet) => bet.userId)).size;
+
     return {
-      totalMarkets: 0,
-      totalVolume: 0,
-      totalParticipants: 0,
+      totalMarkets: marketIds.length,
+      totalVolume: Number(totalVolume.toFixed(2)),
+      totalParticipants,
     };
-  }
-
-  const marketBets = await db.query.betsTable.findMany({
-    where: inArray(betsTable.marketId, marketIds),
-    columns: {
-      amount: true,
-      userId: true,
-    },
-  });
-
-  const totalVolume = marketBets.reduce((sum, bet) => sum + bet.amount, 0);
-  const totalParticipants = new Set(marketBets.map((bet) => bet.userId)).size;
-
-  return {
-    totalMarkets: marketIds.length,
-    totalVolume: Number(totalVolume.toFixed(2)),
-    totalParticipants,
-  };
 }
 
 export async function handleGetMarket({
@@ -911,9 +910,9 @@ export async function handleUpdateUser({
   }
 
   const { username, avatarUrl, bio } = body;
-  const normalizedUsername = username?.trim();
-  const normalizedAvatarUrl = avatarUrl?.trim();
-  const normalizedBio = bio?.trim();
+  const normalizedUsername = (username || "").trim();
+  const normalizedAvatarUrl = (avatarUrl || "").trim();
+  const normalizedBio = (bio || "").trim();
 
   const errors = validateProfileUpdate(normalizedUsername, normalizedAvatarUrl, normalizedBio);
   if (errors.length > 0) {
@@ -946,12 +945,13 @@ export async function handleUpdateUser({
 
     return { success: true };
   } catch (err: any) {
+    console.error("Critical error in handleUpdateUser:", err);
     if (err.message.includes("UNIQUE constraint failed: users.username")) {
       set.status = 400;
       return { error: "Username already taken" };
     }
     set.status = 500;
-    return { error: "Failed to update profile" };
+    return { error: `Server internal error: ${err.message || "Failed to update profile"}` };
   }
 }
 
@@ -1262,16 +1262,36 @@ export async function handleGetMarketBets({
         columns: { username: true },
       },
       outcome: true,
+      market: {
+        columns: { status: true, resolvedOutcomeId: true },
+        with: {
+          bets: true,
+        },
+      },
     },
   });
 
-  return bets.map((bet) => ({
-    id: bet.id,
-    username: bet.user.username,
-    outcome: bet.outcome.title,
-    amount: bet.amount,
-    createdAt: bet.createdAt,
-  }));
+  return bets.map((bet) => {
+    const isResolved = bet.market.status === "resolved";
+    const isRefunded = isResolved && bet.market.resolvedOutcomeId == null;
+    const isWinner = isResolved && !isRefunded && bet.outcomeId === bet.market.resolvedOutcomeId;
+    const totalMarketBets = bet.market.bets.reduce((acc, b) => acc + b.amount, 0);
+    const winningPool = isResolved && bet.market.resolvedOutcomeId ?
+      bet.market.bets.filter(b => b.outcomeId === bet.market.resolvedOutcomeId).reduce((acc, b) => acc + b.amount, 0) : 0;
+    const payout = isResolved ? (isRefunded ? bet.amount : (isWinner && winningPool > 0 ? (totalMarketBets * (bet.amount / winningPool)) : 0)) : 0;
+    const status = isResolved ? (isRefunded ? "refunded" : isWinner ? "won" : "lost") : "pending";
+    return {
+      id: bet.id,
+      username: bet.user.username,
+      outcome: bet.outcome.title,
+      amount: bet.amount,
+      createdAt: bet.createdAt,
+      status,
+      isWinner,
+      isRefunded,
+      payout,
+    };
+  });
 }
 
 export async function handleGetMyBets({

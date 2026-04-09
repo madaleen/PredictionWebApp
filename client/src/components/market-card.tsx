@@ -44,7 +44,7 @@ export function MarketCard({ market }: MarketCardProps) {
 
   return (
     <article
-      className="group bg-card border border-border/40 rounded-3xl overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-xl hover:shadow-primary/5 hover:-translate-y-1 active:scale-[0.98] ring-1 ring-black/5"
+      className="group bg-card border border-border/40 rounded-3xl overflow-hidden cursor-pointer transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:shadow-xl hover:shadow-primary/5 hover:-translate-y-1 active:scale-[0.98] ring-1 ring-black/5"
       onClick={() => navigate({ to: `/markets/${market.id}` })}
     >
       {/* Outcome bar - Slimmer on mobile for elegance */}

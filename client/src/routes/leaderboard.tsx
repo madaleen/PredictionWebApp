@@ -157,7 +157,7 @@ function LeaderboardPage() {
                         {u.avatarUrl ? (
                           <img src={u.avatarUrl} alt={u.username} className="w-full h-full object-cover" />
                         ) : (
-                          <span className="text-primary text-xl font-black">{u.username[0].toUpperCase()}</span>
+                          <span className="text-primary text-xl font-black">{u.username?.[0]?.toUpperCase() ?? "?"}</span>
                         )}
                       </div>
                       <div className="absolute -top-2 -left-2 w-6 h-6 md:w-7 md:h-7 rounded-lg bg-[#0f172a] text-white flex items-center justify-center text-[10px] md:text-[12px] font-black shadow-lg ring-2 ring-background">

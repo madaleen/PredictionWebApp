@@ -41,7 +41,7 @@ export const userRoutes = new Elysia({ prefix: "/api/users" })
         .patch("/profile", handleUpdateUser, {
           body: t.Object({
             username: t.Optional(t.String({ minLength: 3, maxLength: 30 })),
-            avatarUrl: t.Optional(t.String({ maxLength: 200000 })),
+            avatarUrl: t.Optional(t.String({ maxLength: 1000000 })),
             bio: t.Optional(t.String({ maxLength: 280 })),
           }),
         })

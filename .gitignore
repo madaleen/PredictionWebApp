@@ -1,0 +1,34 @@
+# Node/Bun
+node_modules/
+bun.lock
+bunfig.toml
+
+# SQLite/DB
+*.sqlite
+*.db
+*.db-shm
+*.db-wal
+
+# Logs
+*.log
+
+# Build outputs
+dist/
+build/
+
+# VSCode
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test/coverage
+e2e/
+coverage/
+
+# Misc
+.env
+.env.*
+*.local
+scratch/

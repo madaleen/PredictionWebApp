@@ -1,4 +1,64 @@
+/* --- Modern Market Animations (Signature cubic-bezier) --- */
+
+.market-card {
+  transition: 
+    transform var(--motion-base) var(--ease-ios),
+    box-shadow var(--motion-base) var(--ease-ios),
+    background-color 0.4s var(--ease-ios);
+  will-change: transform;
+}
+
+.market-card:hover {
+  /* O ridicare foarte subtilă, fără scale exagerat */
+  transform: translateY(-4px); 
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.08);
+}
+
+@keyframes ios-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px); /* Redus la 8px — mai subtil, fără senzație de "salt" */
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.market-list-item {
+  opacity: 0;
+  animation: ios-reveal 0.5s var(--ease-ios) forwards;
+  /* Delay-ul trebuie să fie foarte mic (30-40ms) pentru a nu obosi userul */
+  animation-delay: calc(var(--index, 0) * 35ms);
+}
+
+.chart-bar {
+  transition:
+    transform 0.6s cubic-bezier(0.32, 0.72, 0, 1),
+    height 0.6s cubic-bezier(0.32, 0.72, 0, 1),
+    background 0.3s;
+  will-change: transform, height;
+}
+
+.place-bet-btn {
+  transition:
+    transform 0.18s cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+.place-bet-btn:active {
+  transform: scale(0.96);
+  box-shadow: 0 2px 8px 0 rgba(0,0,0,0.10);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 @import "tailwindcss";
+@import "./fade-zoom-animations.css";
+@import "./dropdown-animations.css";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
@@ -46,10 +106,12 @@
   --menu-hover-text: var(--foreground);
   --menu-hover-shadow: 0 8px 20px -14px rgba(15, 23, 42, 0.2);
   --menu-destructive-hover-bg: color-mix(in oklab, var(--destructive) 8%, transparent);
-  --motion-fast: 160ms;
-  --motion-base: 240ms;
+  /* Curba Apple "Emphasized" - Zero bounce, viteză pură care se stinge lin */
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-premium: var(--ease-ios);
+  --motion-base: 320ms;
+  --motion-fast: 180ms;
   --motion-slow: 420ms;
-  --ease-premium: cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 .dark {
@@ -135,15 +197,44 @@
 
   body {
     @apply bg-background text-foreground font-sans;
-    transition: background-color var(--motion-base) var(--ease-premium), color var(--motion-base) var(--ease-premium);
+    /* Tranziție profesională doar pentru culori și borduri */
+    transition: 
+      background-color 0.4s var(--ease-ios), 
+      color 0.4s var(--ease-ios), 
+      border-color 0.4s var(--ease-ios);
     min-height: 100dvh;
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+    }
+    
+    /* Previne jump-ul paginii (resize) când se deschid dropdown-uri/modale Radix */
+    padding-right: 0px !important;
+  }
+
+  /* ── Mișcare Premium (Base) ── */
+  button, 
+  a, 
+  [role="button"],
+  .haptic-touch {
+    display: inline-block; /* Pentru ca transform să funcționeze corect */
+    transition: transform var(--motion-fast) var(--ease-ios);
+  }
+
+  /* ── Haptic feedback (Compresie, nu salt) ── */
+  button:active, 
+  .market-card:active,
+  .haptic-touch:active,
+  a:active,
+  [role="button"]:active {
+    transform: scale(0.96) !important; /* Haptic feedback – Apple HIG spec (scale 0.96) */
+    transition: transform var(--motion-fast) var(--ease-ios) !important;
+    user-select: none; /* Previne selectarea textului la click repetat pe iOS */
   }
 
   html.theme-switching *,
   html.theme-switching *::before,
   html.theme-switching *::after {
     transition: none !important;
-    animation: none !important;
   }
 
   /* ── Light background ── */
@@ -209,6 +300,7 @@
     --item-hover-bg: oklch(0.94 0.005 255);
     --item-hover-text: oklch(0.18 0.014 255);
   }
+
   .dark {
     --item-hover-bg: oklch(0.26 0.01 255);
     --item-hover-text: oklch(0.94 0.005 255);
@@ -251,10 +343,12 @@
       padding-top: 1rem !important;
       padding-bottom: 0.75rem !important;
     }
+
     .keyboard-safe-card [data-slot="card-content"] {
       padding-top: 0.5rem !important;
       gap: 0.75rem !important;
     }
+
     .keyboard-safe-card [data-slot="card-title"] {
       font-size: 13px !important;
     }
@@ -282,7 +376,7 @@
   }
 
   .page-leaving .app-shell {
-    animation: page-leave-soft 120ms var(--ease-premium);
+    animation: page-leave-forward 160ms var(--ease-premium);
     will-change: opacity, transform;
     contain: paint;
   }
@@ -290,6 +384,12 @@
   .page-leaving-backward .app-shell {
     animation: page-leave-backward 160ms cubic-bezier(0.32, 0.72, 0, 1);
     will-change: opacity, transform;
+    contain: paint;
+  }
+
+  .page-leaving-dissolve .app-shell {
+    animation: page-leave-dissolve 200ms var(--ease-premium);
+    will-change: opacity, transform, filter;
     contain: paint;
   }
 
@@ -303,6 +403,14 @@
     will-change: opacity, transform;
   }
 
+  .animate-reveal {
+    animation: reveal-up 500ms var(--ease-premium) both;
+  }
+
+  .animate-stagger {
+    animation: reveal-up 500ms var(--ease-premium) both;
+    animation-delay: calc(var(--index, 0) * 40ms);
+  }
 
   [data-slot="card"] {
     transition:
@@ -350,18 +458,11 @@
   z-index: 999;
 }
 
-.dark::view-transition-old(root) {
-  z-index: 999;
-}
-
-.dark::view-transition-new(root) {
-  z-index: 1;
-}
-
 @keyframes circle-reveal {
   from {
     clip-path: circle(0% at var(--transition-x, 50%) var(--transition-y, 50%));
   }
+
   to {
     clip-path: circle(150% at var(--transition-x, 50%) var(--transition-y, 50%));
   }
@@ -371,34 +472,28 @@
   animation: circle-reveal 600ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.dark::view-transition-new(root) {
-  animation: none;
-}
-
-.dark::view-transition-old(root) {
-  animation: circle-reveal 600ms cubic-bezier(0.4, 0, 0.2, 1) reverse;
-}
-
 
 @keyframes page-fade-in {
   0% {
     opacity: 0;
     transform: scale(0.995);
   }
+
   100% {
     opacity: 1;
     transform: scale(1);
   }
 }
 
-@keyframes page-leave-soft {
+@keyframes page-leave-forward {
   0% {
     opacity: 1;
-    transform: scale(1);
+    transform: translateX(0) scale(1);
   }
+
   100% {
     opacity: 0;
-    transform: scale(0.995);
+    transform: translateX(-30px) scale(0.98);
   }
 }
 
@@ -407,17 +502,33 @@
     opacity: 1;
     transform: translateX(0) scale(1);
   }
+
   100% {
     opacity: 0;
     transform: translateX(30px) scale(0.98);
   }
 }
 
+@keyframes page-leave-dissolve {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(0.985);
+    filter: blur(4px);
+  }
+}
+
 @keyframes paginate-slide-next {
   0% {
     opacity: 0;
-    transform: translate3d(0, 22px, 0);
+    transform: translate3d(0, 14px, 0);
   }
+
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
@@ -427,8 +538,21 @@
 @keyframes paginate-slide-prev {
   0% {
     opacity: 0;
-    transform: translate3d(0, -22px, 0);
+    transform: translate3d(0, -14px, 0);
   }
+
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes reveal-up {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);

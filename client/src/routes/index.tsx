@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Navbar } from "@/components/navbar";
+import { LoadingScreen } from "@/components/loading-screen";
 import { cn } from "@/lib/utils";
 import { 
   TrendingUp, 
@@ -67,6 +68,15 @@ function MarketsPage() {
   const pendingRestoreYRef = useRef<number | null>(null);
   const pendingRestoreRetriesRef = useRef(0);
   const [pageSlideDirection, setPageSlideDirection] = useState<"next" | "prev" | null>(null);
+  // Only apply animation class on initial mount (navigation), not on theme change or re-render
+  const [showPageAnimation, setShowPageAnimation] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowPageAnimation(false);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, []);
+
   const page = Math.max(1, search.page);
   const searchQuery = search.search;
   const status = search.status;
@@ -223,19 +233,7 @@ function MarketsPage() {
   const filtered = useMemo(() => markets, [markets]);
 
   if (authLoading) {
-    return (
-      <div className="min-h-screen bg-background pb-20">
-        <Navbar searchQuery="" setSearchQuery={() => {}} />
-        <main className="mx-auto max-w-7xl space-y-8 px-6 py-8 md:py-12">
-          <div className="h-12 w-64 rounded-2xl bg-secondary/50" />
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-[320px] animate-pulse rounded-[2rem] border border-border/60 bg-card/70" />
-            ))}
-          </div>
-        </main>
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   // ── Not authenticated ─────────────────────────────
@@ -270,14 +268,17 @@ function MarketsPage() {
     );
   }
 
+
+
   return (
-    <div className="min-h-screen bg-background pb-20">
-      <Navbar
-        searchQuery={searchQuery}
-        setSearchQuery={(q) => updateSearchParams({ search: q, page: 1 })}
+    <div className={cn("min-h-screen bg-background pb-20 transition-opacity duration-300", showPageAnimation ? "page-fade-zoom-in" : "")}> 
+      <Navbar 
+        showSearch={true} 
+        searchQuery={searchQuery} 
+        setSearchQuery={(q) => updateSearchParams({ search: q, page: 1 })} 
       />
 
-      <main className="max-w-7xl mx-auto px-6 py-6 pb-28 md:pb-20 relative z-10 space-y-8">
+      <main className="max-w-7xl mx-auto px-6 py-6 pb-28 md:pb-20 relative z-10 space-y-8 app-shell">
         {/* Section Header - Signature Style */}
         <div className="flex flex-col md:flex-row items-baseline justify-between gap-6 border-b border-border/40 pb-5 mb-8 md:mb-12">
           <div>
@@ -333,50 +334,53 @@ function MarketsPage() {
           </div>
         </div>
 
-        {/* Filters and Sorting Bar */}
-        <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-card/95 border border-border/60 p-4 rounded-[1.5rem] shadow-sm mb-8 backdrop-blur-sm">
-           <div className="flex items-center gap-1 bg-secondary/40 p-1 rounded-full h-12 w-full md:w-auto">
-                {(["active", "resolved"] as const).map((s) => (
-                 <button
-                    key={s}
-                    onClick={() => updateSearchParams({ status: s, page: 1 })}
-                    className={cn(
-                       "flex-1 md:flex-none px-6 h-10 rounded-full text-[12px] font-semibold uppercase tracking-[0.1em] transition-all",
-                       status === s 
-                          ? "bg-background text-foreground shadow-sm" 
-                          : "text-muted-foreground hover:text-foreground opacity-70"
-                    )}
-                 >
-                    {s}
-                 </button>
-              ))}
-           </div>
-           
-           <div className="flex items-center gap-3 w-full md:w-auto">
-              <div className="flex items-center gap-2 px-3 py-2 bg-secondary/30 rounded-full border border-border/20 text-muted-foreground">
-                 <Filter size={14} />
-                 <span className="text-[11px] font-semibold uppercase tracking-[0.1em]">Sort by</span>
-              </div>
+        {/* Unified Filters Bar */}
+        <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-card/95 border border-border/60 p-4 rounded-[2rem] shadow-sm mb-8 backdrop-blur-sm">
+          
+          <div className="flex items-center gap-1 bg-secondary/40 p-1.5 rounded-full h-12 md:h-14 w-full md:w-auto shrink-0">
+            {(["active", "resolved"] as const).map((s) => (
+              <button
+                key={s}
+                onClick={() => updateSearchParams({ status: s, page: 1 })}
+                className={cn(
+                  "flex-1 md:flex-none px-8 h-full rounded-full text-[12px] font-bold uppercase tracking-[0.1em] transition-all",
+                  status === s 
+                    ? "bg-background text-foreground shadow-sm" 
+                    : "text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100"
+                )}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+            
+            {/* Sort By Container */}
+            <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
+            <div className="hidden md:flex items-center justify-center gap-2 px-5 h-12 md:h-14 bg-secondary/15 rounded-full border border-border/10 text-muted-foreground shrink-0">
+              <Filter size={14} />
+              <span className="text-[11px] font-bold uppercase tracking-[0.1em] whitespace-nowrap opacity-70">Sort by</span>
+            </div>
+              
               <Select value={sortBy} onValueChange={(val: string) => updateSearchParams({ sortBy: val as "createdAt" | "totalMarketBets" | "participantCount", page: 1 })}>
-                 <SelectTrigger className="w-full md:w-[180px] h-12 rounded-full bg-card border-border/60 text-[11px] font-semibold uppercase tracking-[0.1em] focus:ring-0">
-                    <SelectValue placeholder="Sort by" />
-                 </SelectTrigger>
-                 <SelectContent className="rounded-xl border-border/60">
-                    <SelectItem value="createdAt" className="text-[11px] font-semibold uppercase tracking-[0.09em]">Creation Date</SelectItem>
-                    <SelectItem value="totalMarketBets" className="text-[11px] font-semibold uppercase tracking-[0.09em]">Bet Volume</SelectItem>
-                    <SelectItem value="participantCount" className="text-[11px] font-semibold uppercase tracking-[0.09em]">Participants</SelectItem>
-                 </SelectContent>
+                <SelectTrigger className="flex-1 md:w-[180px] md:flex-none h-12 md:h-14 rounded-full bg-background border-border/60 text-[12px] font-bold uppercase tracking-[0.05em] px-5 focus:ring-0 shadow-sm shrink-0">
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[1.5px] border-border/60 shadow-xl">
+                  <SelectItem value="createdAt" className="text-[11px] font-bold uppercase tracking-[0.09em]">Creation Date</SelectItem>
+                  <SelectItem value="totalMarketBets" className="text-[11px] font-bold uppercase tracking-[0.09em]">Bet Volume</SelectItem>
+                  <SelectItem value="participantCount" className="text-[11px] font-bold uppercase tracking-[0.09em]">Participants</SelectItem>
+                </SelectContent>
               </Select>
               
               <Button 
                 variant="outline" 
                 size="icon" 
-                className="h-11 w-11 rounded-xl border-border/60 bg-card hover:bg-secondary/40 shrink-0"
+                className="h-12 w-12 md:h-14 md:w-14 rounded-full border border-border/60 bg-background hover:bg-secondary/40 shrink-0 shadow-sm items-center justify-center flex"
                 onClick={() => updateSearchParams({ order: order === "desc" ? "asc" : "desc" })}
               >
-                 <ArrowUpDown size={16} className={cn("transition-transform", order === "asc" && "rotate-180")} />
+                <ArrowUpDown size={16} className={cn("transition-transform", order === "asc" && "rotate-180")} />
               </Button>
-           </div>
+          </div>
         </div>
 
         {/* Markets Grid */}
@@ -407,8 +411,6 @@ function MarketsPage() {
                 className="group h-full rounded-[2rem] border-border/60 bg-card overflow-hidden shadow-sm hover:shadow-md hover:shadow-primary/5 hover:-translate-y-[1px] transition-all duration-200 ease-out cursor-pointer flex flex-col no-underline text-foreground"
                 onClick={() => {
                   sessionStorage.setItem("feed:returnY", String(Math.round(window.scrollY)));
-                  document.documentElement.classList.add("page-leaving");
-                  setTimeout(() => document.documentElement.classList.remove("page-leaving"), 200);
                 }}
               >
                 <CardHeader className="p-8 pb-4 space-y-4">

@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { 
+import {
   ShieldCheck,
   Target,
   History,
@@ -20,6 +20,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } 
 type MarketDetailSearch = {
   from?: string;
   outcomeId?: number;
+  profileId?: string;
 };
 
 function MarketDetailPage() {
@@ -47,7 +48,7 @@ function MarketDetailPage() {
       const idNum = parseInt(marketId);
       const data = await api.getMarket(idNum);
       setMarket(data);
-      
+
       const betsData = await api.getMarketBets(idNum);
       setBets(betsData);
     } catch (err) {
@@ -73,12 +74,12 @@ function MarketDetailPage() {
     // Small delay to ensure the DOM is settled after loading
     const timer = window.setTimeout(() => {
       bettingCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      
+
       // Focus the input specifically if it was an outcome click
       if (routeSearch.outcomeId) {
         window.setTimeout(() => {
           stakeInputRef.current?.focus();
-        }, 500); 
+        }, 500);
       }
     }, 100);
 
@@ -113,7 +114,7 @@ function MarketDetailPage() {
       setError("Enter a valid amount greater than 0 and within your balance.");
       return;
     }
-    
+
     try {
       setIsBetting(true);
       setError(null);
@@ -137,7 +138,7 @@ function MarketDetailPage() {
     if (!selectedResolutionOutcomeId) return;
     const outcome = market?.outcomes.find(o => o.id === selectedResolutionOutcomeId);
     if (!outcome) return;
-    
+
     if (!window.confirm(`Resolve this market as "${outcome.title}"? Winnings will be distributed immediately.`)) return;
     try {
       setIsLoading(true);
@@ -229,23 +230,35 @@ function MarketDetailPage() {
     setBetAmountInput(Number(clamped.toFixed(2)).toString());
   };
 
+  const [showPageAnimation, setShowPageAnimation] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setShowPageAnimation(false), 400);
+    return () => clearTimeout(timer);
+  }, []);
+
   if (isLoading) return <LoadingScreen />;
   if (!market) return <div className="p-20 text-center"><p className="text-muted-foreground">Market not found</p></div>;
 
   return (
-    <div className="min-h-[100dvh] bg-background pb-10">
-      <main className="max-w-7xl mx-auto px-6 py-8 md:py-12 relative z-10 space-y-6 pb-32">
+    <div className={cn("min-h-[100dvh] bg-background pb-10", showPageAnimation && "page-fade-zoom-in")}>
+      <main className="max-w-7xl mx-auto px-6 py-8 md:py-12 relative z-10 space-y-6 pb-48 md:pb-32 app-shell">
         <div className="mb-4">
           <BackButton
             label={routeSearch.from === "profile" ? "Back to Profile" : routeSearch.from === "feed" ? "Back to Feed" : "Back to Markets"}
             onClick={
               routeSearch.from === "profile"
-                ? () => navigate({ to: "/profile" })
+                ? () => {
+                    if (routeSearch.profileId) {
+                      navigate({ to: "/profile/$id", params: { id: routeSearch.profileId } });
+                    } else {
+                      navigate({ to: "/profile" });
+                    }
+                  }
                 : routeSearch.from === "feed"
                   ? () => {
-                      sessionStorage.setItem("feed:restorePending", "1");
-                      window.history.back();
-                    }
+                    sessionStorage.setItem("feed:restorePending", "1");
+                    window.history.back();
+                  }
                   : undefined
             }
           />
@@ -286,11 +299,17 @@ function MarketDetailPage() {
             {/* Left: Stats & Interaction */}
             <div className="space-y-8">
               <div className="grid grid-cols-2 gap-4">
-                <div className="bg-card border border-border/40 rounded-3xl p-6 shadow-sm">
+                <div
+                  className="transition-transform duration-200 ease-out bg-card border border-border/40 rounded-3xl p-6 shadow-sm will-change-transform hover:scale-[1.025]"
+                  style={{ "--index": 1 } as React.CSSProperties}
+                >
                   <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60 mb-2">Pool Strength</p>
                   <p className="text-2xl font-black tabular-nums tracking-tight">${market.totalMarketBets.toLocaleString()}</p>
                 </div>
-                <div className="bg-card border border-border/40 rounded-3xl p-6 shadow-sm">
+                <div
+                  className="transition-transform duration-200 ease-out bg-card border border-border/40 rounded-3xl p-6 shadow-sm will-change-transform hover:scale-[1.025]"
+                  style={{ "--index": 2 } as React.CSSProperties}
+                >
                   <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60 mb-2">Participants</p>
                   <p className="text-2xl font-black tabular-nums tracking-tight">{bets.length}</p>
                 </div>
@@ -300,125 +319,126 @@ function MarketDetailPage() {
                 <div className="space-y-6">
                   {!isAdmin && (
                     <div ref={bettingCardRef}>
-                      <Card 
+                      <Card
                         className="rounded-[2.5rem] border border-border/70 bg-gradient-to-b from-secondary/45 to-secondary/20 shadow-xl overflow-hidden"
                       >
-                      <CardHeader className="p-8 pb-4">
-                      <CardTitle className="text-xl font-black tracking-tight flex items-center gap-2">
-                         <Target size={20} className="text-primary" /> Cast Prediction
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-8 pt-0 space-y-8">
-                      <div ref={outcomeSelectorRef} className="grid grid-cols-2 gap-3">
-                        {market.outcomes.map((o, i) => (
-                          <Button
-                            key={o.id}
-                            variant="ghost"
-                            onClick={!isAdmin ? () => setSelectedOutcomeId(o.id) : undefined}
-                            className={cn(
-                              "h-16 rounded-2xl border text-[16px] font-semibold tracking-tight transition-colors duration-200 justify-between px-6",
-                              selectedOutcomeId === o.id 
-                                ? "border-border/80 bg-secondary/70 text-foreground/95 font-black"
-                                : "border-border/85 bg-secondary/35 text-muted-foreground/80 hover:bg-secondary/50 hover:text-foreground/90 hover:font-black hover:ring-1 hover:ring-border/35 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
-                              isAdmin && "cursor-default hover:bg-secondary/35 hover:text-muted-foreground/80 hover:font-semibold hover:ring-0"
-                            )}
-                          >
-                            <span>{o.title}</span>
-                            <span className="text-[13px] opacity-60 tabular-nums font-black">
-                              {market.totalMarketBets > 0 
-                                ? Math.round((o.totalBets / market.totalMarketBets) * 100) 
-                                : 50}%
-                            </span>
-                          </Button>
-                        ))}
-                      </div>
+                        <CardHeader className="p-8 pb-4">
+                          <CardTitle className="text-xl font-black tracking-tight flex items-center gap-2">
+                            <Target size={20} className="text-primary" /> Cast Prediction
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-8 pt-0 space-y-8">
+                          <div ref={outcomeSelectorRef} className="grid grid-cols-2 gap-3">
+                            {market.outcomes.map((o, i) => (
+                              <Button
+                                key={o.id}
+                                variant="ghost"
+                                onClick={!isAdmin ? () => setSelectedOutcomeId(o.id) : undefined}
+                                className={cn(
+                                  "h-16 rounded-2xl border text-[16px] font-semibold tracking-tight transition-all duration-150 ease-[cubic-bezier(0.32,0.72,0,1)] justify-between px-6 will-change-transform hover:scale-[1.03] focus:scale-[1.04]",
+                                  selectedOutcomeId === o.id
+                                    ? "border-border/80 bg-secondary/70 text-foreground/95 font-black shadow-md"
+                                    : "border-border/85 bg-secondary/35 text-muted-foreground/80 hover:bg-secondary/50 hover:text-foreground/90 hover:font-black hover:ring-1 hover:ring-border/35 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
+                                  isAdmin && "cursor-default hover:bg-secondary/35 hover:text-muted-foreground/80 hover:font-semibold hover:ring-0"
+                                )}
+                                style={{ "--index": i + 3 } as React.CSSProperties}
+                              >
+                                <span>{o.title}</span>
+                                <span className="text-[13px] opacity-60 tabular-nums font-black">
+                                  {market.totalMarketBets > 0
+                                    ? Math.round((o.totalBets / market.totalMarketBets) * 100)
+                                    : 50}%
+                                </span>
+                              </Button>
+                            ))}
+                          </div>
 
-                      {!isAdmin && (
-                        <>
-                          <div className="space-y-6">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stake Amount</span>
-                              <div className="text-right">
-                                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/65">
-                                  {hasAmountPreview ? "Your Future Balance" : "Your Balance"}
-                                </p>
-                                {hasAmountPreview ? (
-                                  <div>
-                                    {!isOverBalance && (
-                                      <p className="text-[13px] font-semibold tabular-nums text-foreground/90">
-                                        ${futureBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                      </p>
-                                    )}
-                                    {isOverBalance && (
-                                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-destructive">
-                                        Insufficient funds
+                          {!isAdmin && (
+                            <>
+                              <div className="space-y-6">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stake Amount</span>
+                                  <div className="text-right">
+                                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/65">
+                                      {hasAmountPreview ? "Your Future Balance" : "Your Balance"}
+                                    </p>
+                                    {hasAmountPreview ? (
+                                      <div>
+                                        {!isOverBalance && (
+                                          <p className="text-[13px] font-semibold tabular-nums text-foreground/90">
+                                            ${futureBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                          </p>
+                                        )}
+                                        {isOverBalance && (
+                                          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-destructive">
+                                            Insufficient funds
+                                          </p>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <p className="text-[13px] font-semibold tabular-nums text-foreground/85">
+                                        ${walletBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                       </p>
                                     )}
                                   </div>
-                                ) : (
-                                  <p className="text-[13px] font-semibold tabular-nums text-foreground/85">
-                                    ${walletBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </p>
+                                </div>
+
+                                <div className="rounded-2xl bg-secondary/28 px-4 py-3">
+                                  <label className="flex items-center justify-between">
+                                    <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground/75">Amount</span>
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-[15px] font-semibold text-muted-foreground/70">$</span>
+                                      <input
+                                        ref={stakeInputRef}
+                                        type="text"
+                                        inputMode="decimal"
+                                        value={betAmountInput}
+                                        onChange={(e) => handleBetAmountChange(e.target.value)}
+                                        onBlur={normalizeBetAmountOnBlur}
+                                        placeholder="Enter"
+                                        className="w-28 bg-transparent text-right text-[28px] leading-none font-semibold tabular-nums tracking-tight text-foreground outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                      />
+                                    </div>
+                                  </label>
+                                </div>
+
+                                {selectedOutcomeId && isBetAmountValid && (
+                                  <div className="flex items-center justify-between px-2 pt-2 transition-all duration-200 ease-[cubic-bezier(.4,0,.2,1)] opacity-100 translate-y-0">
+                                    <div className="space-y-0.5">
+                                      <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500/80">Est. Payout</p>
+                                      <p className="text-xl font-black tabular-nums tracking-tight text-emerald-500">
+                                        ${potentialWin.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                      </p>
+                                    </div>
+                                    <div className="text-right space-y-0.5">
+                                      <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Multiplier</p>
+                                      <p className="text-[15px] font-black tabular-nums text-foreground/90">
+                                        {multiplier.toFixed(2)}x
+                                      </p>
+                                    </div>
+                                  </div>
                                 )}
+
                               </div>
-                            </div>
 
-                            <div className="rounded-2xl bg-secondary/28 px-4 py-3">
-                              <label className="flex items-center justify-between">
-                                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground/75">Amount</span>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-[15px] font-semibold text-muted-foreground/70">$</span>
-                                  <input
-                                      ref={stakeInputRef}
-                                      type="text"
-                                      inputMode="decimal"
-                                      value={betAmountInput}
-                                      onChange={(e) => handleBetAmountChange(e.target.value)}
-                                      onBlur={normalizeBetAmountOnBlur}
-                                      placeholder="Enter"
-                                      className="w-28 bg-transparent text-right text-[28px] leading-none font-semibold tabular-nums tracking-tight text-foreground outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                    />
-                                </div>
-                              </label>
-                            </div>
-
-                            {selectedOutcomeId && isBetAmountValid && (
-                              <div className="flex items-center justify-between px-2 pt-2 animate-in fade-in slide-in-from-top-1 duration-300">
-                                <div className="space-y-0.5">
-                                  <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500/80">Est. Payout</p>
-                                  <p className="text-xl font-black tabular-nums tracking-tight text-emerald-500">
-                                    ${potentialWin.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </p>
-                                </div>
-                                <div className="text-right space-y-0.5">
-                                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Multiplier</p>
-                                  <p className="text-[15px] font-black tabular-nums text-foreground/90">
-                                    {multiplier.toFixed(2)}x
-                                  </p>
-                                </div>
-                              </div>
-                            )}
-
-                          </div>
-
-                          <Button
-                            onClick={handlePlaceBet}
-                            disabled={!selectedOutcomeId || isBetting || !isBetAmountValid}
-                            className={cn(
-                              "w-full h-16 rounded-2xl text-base font-semibold tracking-[0.04em] transition-all",
-                              isBetAmountValid
-                                ? "bg-primary text-primary-foreground shadow-[0_16px_34px_-18px_rgba(37,99,235,0.7)] ring-1 ring-primary/35 hover:brightness-110 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-100"
-                                : "bg-primary/72 text-primary-foreground/88 shadow-[0_10px_22px_-18px_rgba(37,99,235,0.35)]",
-                            )}
-                          >
-                            {isBetting ? "Confirming..." : "Publish Bet"}
-                          </Button>
-                        </>
-                      )}
-                    </CardContent>
-                  </Card>
-                </div>
-              )}
+                              <Button
+                                onClick={handlePlaceBet}
+                                disabled={!selectedOutcomeId || isBetting || !isBetAmountValid}
+                                className={cn(
+                                  "w-full h-16 rounded-2xl text-base font-semibold tracking-[0.04em] transition-transform duration-150 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform",
+                                  isBetAmountValid
+                                    ? "bg-primary text-primary-foreground shadow-[0_16px_34px_-18px_rgba(37,99,235,0.7)] ring-1 ring-primary/35 hover:brightness-110 hover:scale-[1.03] active:scale-[0.98] disabled:opacity-100"
+                                    : "bg-primary/72 text-primary-foreground/88 shadow-[0_10px_22px_-18px_rgba(37,99,235,0.35)]",
+                                )}
+                              >
+                                {isBetting ? "Confirming..." : "Publish Bet"}
+                              </Button>
+                            </>
+                          )}
+                        </CardContent>
+                      </Card>
+                    </div>
+                  )}
 
                   {isAdmin && (
                     <Card className="rounded-[2.5rem] border border-border/70 bg-gradient-to-b from-secondary/30 to-secondary/10 shadow-xl overflow-hidden">
@@ -435,8 +455,8 @@ function MarketDetailPage() {
                               variant="ghost"
                               onClick={() => setSelectedResolutionOutcomeId(o.id)}
                               className={cn(
-                                "h-16 rounded-2xl border text-[16px] font-semibold tracking-tight transition-colors duration-200",
-                                selectedResolutionOutcomeId === o.id 
+                                "h-16 rounded-2xl border text-[16px] font-semibold tracking-tight transition-all duration-150 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform hover:scale-[1.03] focus:scale-[1.04]",
+                                selectedResolutionOutcomeId === o.id
                                   ? "border-border/80 bg-secondary/80 text-white font-black shadow-[0_0_15px_-3px_rgba(255,255,255,0.15)]"
                                   : "border-border/85 bg-secondary/35 text-muted-foreground/80 hover:bg-secondary/50 hover:text-foreground/90 hover:font-black hover:ring-1 hover:ring-border/35 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
                               )}
@@ -460,14 +480,14 @@ function MarketDetailPage() {
                             <CheckCheck size={18} strokeWidth={2.5} className={cn(!selectedResolutionOutcomeId && "opacity-50")} />
                             {isLoading ? "Wait..." : "Resolve"}
                           </Button>
-                           <Button
-                              variant="ghost"
-                              onClick={handleAdminArchive}
-                              className="h-14 md:h-[3.75rem] rounded-2xl text-[12px] md:text-[13px] font-bold uppercase tracking-[0.15em] !bg-red-900 text-red-100 border border-red-500/40 shadow-[0_0_20px_-5px_rgba(185,28,28,0.3)] !hover:bg-red-800 hover:text-white hover:brightness-110 active:scale-[0.98] transition-all gap-2"
-                           >
-                              <Undo2 size={18} strokeWidth={2.5} />
-                              Refund
-                           </Button>
+                          <Button
+                            variant="ghost"
+                            onClick={handleAdminArchive}
+                            className="h-14 md:h-[3.75rem] rounded-2xl text-[12px] md:text-[13px] font-bold uppercase tracking-[0.15em] !bg-red-900 text-red-100 border border-red-500/40 shadow-[0_0_20px_-5px_rgba(185,28,28,0.3)] !hover:bg-red-800 hover:text-white hover:brightness-110 active:scale-[0.98] transition-all gap-2"
+                          >
+                            <Undo2 size={18} strokeWidth={2.5} />
+                            Refund
+                          </Button>
                         </div>
                       </CardContent>
                     </Card>
@@ -504,7 +524,7 @@ function MarketDetailPage() {
                           <Cell key={`cell-${index}`} fill={entry.fill} stroke="transparent" />
                         ))}
                       </Pie>
-                      <RechartsTooltip 
+                      <RechartsTooltip
                         contentStyle={{ borderRadius: '1rem', border: 'none', boxShadow: '0 10px 30px -5px rgba(0,0,0,0.1)' }}
                       />
                     </PieChart>
@@ -525,8 +545,12 @@ function MarketDetailPage() {
                   <History size={14} /> Recent Intel
                 </h4>
                 <div className="space-y-3">
-                  {bets.slice(0, 5).map((bet) => (
-                    <div key={bet.id} className="flex items-center justify-between p-4 rounded-2xl bg-secondary/20 border border-border/10">
+                  {bets.slice(0, 5).map((bet, idx) => (
+                      <div
+                        key={bet.id}
+                        className="flex items-center justify-between p-4 rounded-2xl bg-secondary/20 border border-border/10 transition-transform duration-150 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform hover:scale-[1.015]"
+                        style={{ "--index": idx + 5 } as React.CSSProperties}
+                      >
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-[10px] font-bold">
                           {bet.username?.[0] || 'U'}
@@ -562,6 +586,7 @@ export const Route = createFileRoute("/markets/$id")({
     return {
       from: (search.from as string) || undefined,
       outcomeId: typeof search.outcomeId === "number" ? search.outcomeId : Number(search.outcomeId) || undefined,
+      profileId: (search.profileId as string) || undefined,
     };
   },
   component: MarketDetailPage,

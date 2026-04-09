@@ -1,0 +1,36 @@
+@media (prefers-reduced-motion: reduce) {
+  .animate-glide-in,
+  .animate-glide-out {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@keyframes glide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes glide-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+
+.animate-glide-in {
+  animation: glide-in 140ms var(--ease-premium) both;
+}
+
+.animate-glide-out {
+  animation: glide-out 100ms var(--ease-premium) both;
+}

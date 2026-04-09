@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { History, TrendingUp, User as UserIcon } from "lucide-react";
+import { History, TrendingUp, User as UserIcon, Palette } from "lucide-react";
 import { api, Bet, User as UserType } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { BackButton } from "@/components/back-button";
@@ -16,6 +16,19 @@ type ProfileBackTarget = {
 };
 
 export function ProfileView({ userId, onBack }: { userId?: string; onBack?: ProfileBackTarget }) {
+  // Only apply animation class on initial mount (navigation), not on theme change or re-render
+  const didFirstMountRef = useRef(true);
+  const [showPageAnimation, setShowPageAnimation] = useState(() => {
+    if (didFirstMountRef.current) {
+      return true;
+    }
+    return false;
+  });
+  const myBetsFirstMount = didFirstMountRef.current;
+  useEffect(() => {
+    if (showPageAnimation) setShowPageAnimation(false);
+    didFirstMountRef.current = false;
+  }, [showPageAnimation]);
   const { user: authUser, isAuthenticated, updateUser } = useAuth();
   const navigate = useNavigate();
   const runNavigation = (to: any, search?: any) => {
@@ -184,8 +197,8 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
         <div className="h-12 w-64 rounded-2xl bg-secondary/50 mb-8" />
         <div className="h-48 rounded-[1.5rem] bg-secondary/40" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-           <div className="h-96 rounded-[1.35rem] bg-secondary/30" />
-           <div className="h-96 rounded-[1.35rem] bg-secondary/30" />
+          <div className="h-96 rounded-[1.35rem] bg-secondary/30" />
+          <div className="h-96 rounded-[1.35rem] bg-secondary/30" />
         </div>
       </div>
     );
@@ -210,7 +223,7 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
   const getCurrentOdds = (bet: Bet) => Number(bet.currentOdds ?? 0);
 
   return (
-    <main className="max-w-4xl mx-auto px-6 py-6 pb-32 md:pb-20 relative z-10 space-y-10">
+    <main className={cn("max-w-7xl mx-auto px-6 py-8 md:py-12 relative z-10 space-y-12 pb-32", showPageAnimation && "page-fade-zoom-in")}> 
       {onBack && (
         <BackButton
           label="Back to Leaderboard"
@@ -227,7 +240,7 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
         />
       )}
 
-      <div className="flex flex-col md:flex-row items-baseline justify-between gap-6 border-b border-border/40 pb-5 mb-6 md:mb-8">
+      <div className="flex flex-col md:flex-row items-baseline justify-between gap-6 border-b border-border/40 pb-5 mb-8 md:mb-12">
         <div>
           <h1 className="text-4xl md:text-5xl font-semibold tracking-tight mb-4">User Profile</h1>
           <p className="text-muted-foreground text-[15px] md:text-lg font-medium opacity-85 max-w-2xl">
@@ -257,12 +270,11 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
             {isMe && (
               <button
                 type="button"
-                className="shrink-0 h-8 px-3.5 rounded-full border border-border/60 bg-background/90 hover:bg-secondary text-[12px] font-semibold transition-colors"
-                onClick={() =>
-                  runPageLeaveTransition(() => navigate({ to: "/settings", search: { from: "profile" } }), { className: "page-leaving" })
-                }
+                className="group shrink-0 h-9 px-4 rounded-full border border-border/60 bg-background/80 backdrop-blur-md hover:bg-primary hover:text-primary-foreground hover:border-primary active:scale-[0.96] text-[12px] font-bold transition-all duration-300 shadow-sm flex items-center gap-2"
+                onClick={() => runPageLeaveTransition(() => navigate({ to: "/settings", search: { from: "profile" } }), { className: "page-leaving-dissolve", duration: 120 })}
               >
-                Edit Profile
+                <Palette size={14} className="transition-transform group-hover:rotate-90 duration-500" />
+                <span>Edit Profile</span>
               </button>
             )}
           </div>
@@ -282,7 +294,7 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
           <div className="relative grid grid-cols-3 gap-2.5 sm:gap-3 mt-4.5 md:mt-5 pl-0 md:pl-[4.25rem]">
             <div className="text-center min-w-0 px-0.5">
               <p className="text-[clamp(1.5rem,7vw,2.35rem)] md:text-5xl font-semibold tracking-tight tabular-nums leading-none text-foreground whitespace-nowrap">
-                ${profileUser.balance.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                ${Number(profileUser?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
               </p>
               <p className="mt-1 text-[9px] md:text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Balance</p>
             </div>
@@ -330,22 +342,26 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                 <p className="text-sm text-muted-foreground py-6 text-center">No bets yet.</p>
               ) : (
                 <div className="space-y-3">
-                  {myBets.map((bet) => {
+                  {myBets.map((bet, idx) => {
                     const isBetActive = bet.status === "pending";
 
                     return (
                       <div
                         key={`my-${bet.id}`}
-                        className="rounded-2xl bg-background/85 p-3.5 hover:bg-secondary/60 transition-colors cursor-pointer"
+                        className={cn(
+                          myBetsFirstMount && "animate-stagger",
+                          "rounded-2xl bg-background/85 p-3.5 hover:bg-secondary/60 transition-colors cursor-pointer"
+                        )}
+                        style={{ "--index": idx } as React.CSSProperties}
                         onClick={() => {
                           runPageLeaveTransition(
                             () =>
                               navigate({
                                 to: "/markets/$id",
                                 params: { id: bet.marketId.toString() },
-                                search: { from: "profile", outcomeId: bet.outcomeId },
+                                search: { from: "profile", profileId: !isMe ? profileUser?.id.toString() : undefined, outcomeId: bet.outcomeId },
                               }),
-                            { className: "page-leaving" }
+                            { className: "page-leaving-dissolve", duration: 120 }
                           )
                         }}
                       >
@@ -376,187 +392,226 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
           )}
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 md:gap-5">
-          <section className="rounded-[1.35rem] bg-card/70 p-4 space-y-4 shadow-sm">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <TrendingUp size={18} className="text-primary" />
-                <h2 className="text-base md:text-lg font-black">Active Bets</h2>
+            <section className="rounded-[1.35rem] bg-card/70 p-4 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <TrendingUp size={18} className="text-primary" />
+                  <h2 className="text-base md:text-lg font-black">Active Bets</h2>
+                </div>
+                <span className="text-[11px] font-semibold text-muted-foreground">Page {activePagination.page}/{activePageCount}</span>
               </div>
-              <span className="text-[11px] font-semibold text-muted-foreground">Page {activePagination.page}/{activePageCount}</span>
-            </div>
 
-            {activeLoading && activeBets.length === 0 ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-20 rounded-2xl bg-secondary/20 animate-pulse" />
-                ))}
-              </div>
-            ) : activeBets.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-10 text-center">No active bets.</p>
-            ) : (
-              <div 
-                key={`active-${activePage}-${activeSlideDir ?? "idle"}`}
-                className={cn(
-                  "space-y-3",
-                  activeSlideDir === "next" && "paginate-slide-next",
-                  activeSlideDir === "prev" && "paginate-slide-prev"
-                )}
-              >
-                {activeBets.map((bet) => (
-                  <Link
-                    key={bet.id}
-                    to="/markets/$id"
-                    params={{ id: bet.marketId.toString() }}
-                    search={{ from: "profile" }}
-                    className="w-full text-left rounded-2xl bg-background/85 hover:bg-secondary/60 p-3.5 transition-colors no-underline text-foreground block"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      runPageLeaveTransition(
-                        () =>
-                          navigate({
-                            to: "/markets/$id",
-                            params: { id: bet.marketId.toString() },
-                            search: { from: "profile", outcomeId: bet.outcomeId },
-                          }),
-                        { className: "page-leaving" }
-                      )
-                    }}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="text-[14px] md:text-[15px] font-semibold truncate pr-2">{bet.market?.title || "Market"}</p>
-                      <span className="text-[13px] md:text-sm font-black text-primary tabular-nums">${bet.amount.toLocaleString()}</span>
-                    </div>
-                    <div className="mt-2 flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-[11px] md:text-xs text-muted-foreground">Outcome: {bet.outcome}</p>
-                        <p className="text-[10px] font-bold text-muted-foreground/60 mt-0.5">Odds: {getCurrentOdds(bet).toFixed(2)}x</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500/80">Est. Payout</p>
-                        <p className="text-[13px] font-black tabular-nums text-emerald-500">
-                          ${getEstimatedPayout(bet).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </p>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-
-            <div className="flex items-center justify-between pt-2">
-              <p className="text-xs text-muted-foreground">{activePagination.total} positions</p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  className="h-8 px-3 rounded-full bg-background/90 hover:bg-secondary text-[12px] font-semibold disabled:opacity-50 transition-colors"
-                  disabled={activePagination.page <= 1 || activeLoading}
-                  onClick={() => {
-                    setActiveSlideDir("prev");
-                    setActivePage((p) => Math.max(1, p - 1));
-                  }}
+              {activeLoading && activeBets.length === 0 ? (
+                <div className="space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="h-20 rounded-2xl bg-secondary/20 animate-pulse" />
+                  ))}
+                </div>
+              ) : activeBets.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-10 text-center">No active bets.</p>
+              ) : (
+                <div
+                  key={`active-${activePage}-${activeSlideDir ?? "idle"}`}
+                  className={cn(
+                    "space-y-3",
+                    activeSlideDir === "next" && "paginate-slide-next",
+                    activeSlideDir === "prev" && "paginate-slide-prev"
+                  )}
                 >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  className="h-8 px-3 rounded-full bg-background/90 hover:bg-secondary text-[12px] font-semibold disabled:opacity-50 transition-colors"
-                  disabled={!activePagination.hasMore || activeLoading}
-                  onClick={() => {
-                    setActiveSlideDir("next");
-                    setActivePage((p) => p + 1);
-                  }}
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          </section>
+                  {activeBets.map((bet) => (
+                    <Link
+                      key={bet.id}
+                      to="/markets/$id"
+                      params={{ id: bet.marketId.toString() }}
+                      search={{ from: "profile" }}
+                      className="w-full text-left rounded-2xl bg-background/85 hover:bg-secondary/60 p-3.5 transition-colors no-underline text-foreground block"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        runPageLeaveTransition(
+                          () =>
+                            navigate({
+                              to: "/markets/$id",
+                              params: { id: bet.marketId.toString() },
+                              search: { from: "profile", profileId: !isMe ? profileUser?.id.toString() : undefined, outcomeId: bet.outcomeId },
+                            }),
+                          { className: "page-leaving" }
+                        )
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-[14px] md:text-[15px] font-semibold truncate pr-2">{bet.market?.title || "Market"}</p>
+                        <span className="text-[13px] md:text-sm font-black text-primary tabular-nums">${bet.amount.toLocaleString()}</span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-[11px] md:text-xs text-muted-foreground">Outcome: {bet.outcome}</p>
+                          <p className="text-[10px] font-bold text-muted-foreground/60 mt-0.5">Odds: {getCurrentOdds(bet).toFixed(2)}x</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500/80">Est. Payout</p>
+                          <p className="text-[13px] font-black tabular-nums text-emerald-500">
+                            ${getEstimatedPayout(bet).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </p>
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
 
-          <section className="rounded-[1.35rem] bg-card/70 p-4 space-y-4 shadow-sm">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <History size={18} className="text-muted-foreground" />
-                <h2 className="text-base md:text-lg font-black">Resolved Bets</h2>
-              </div>
-              <span className="text-[11px] font-semibold text-muted-foreground">Page {resolvedPagination.page}/{resolvedPageCount}</span>
-            </div>
-
-            {resolvedLoading && resolvedBets.length === 0 ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-20 rounded-2xl bg-secondary/20 animate-pulse" />
-                ))}
-              </div>
-            ) : resolvedBets.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-10 text-center">No resolved bets.</p>
-            ) : (
-              <div 
-                key={`resolved-${resolvedPage}-${resolvedSlideDir ?? "idle"}`}
-                className={cn(
-                  "space-y-3",
-                  resolvedSlideDir === "next" && "paginate-slide-next",
-                  resolvedSlideDir === "prev" && "paginate-slide-prev"
-                )}
-              >
-                {resolvedBets.map((bet) => (
-                  <div 
-                    key={bet.id} 
-                    className="rounded-2xl bg-background/85 p-3.5 hover:bg-secondary/60 transition-colors cursor-pointer"
+              <div className="flex items-center justify-between pt-2">
+                <p className="text-xs text-muted-foreground">{activePagination.total} positions</p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="h-8 px-3 rounded-full bg-background/90 hover:bg-secondary text-[12px] font-semibold disabled:opacity-50 transition-colors"
+                    disabled={activePagination.page <= 1 || activeLoading}
                     onClick={() => {
-                      runPageLeaveTransition(
-                        () =>
-                          navigate({
-                            to: "/markets/$id",
-                            params: { id: bet.marketId.toString() },
-                            search: { from: "profile", outcomeId: bet.outcomeId },
-                          }),
-                        { className: "page-leaving" }
-                      )
+                      setActiveSlideDir("prev");
+                      setActivePage((p) => Math.max(1, p - 1));
                     }}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="text-[14px] md:text-[15px] font-semibold truncate pr-2">{bet.market?.title || "Market"}</p>
-                      <span className={`text-[13px] md:text-sm font-black tabular-nums ${pnlTextClass(bet.realizedPnL || 0)}`}>
-                        {(bet.realizedPnL || 0) > 0 ? "+" : ""}${(bet.realizedPnL || 0).toFixed(2)}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex items-center justify-between gap-3">
-                      <p className="text-[11px] md:text-xs text-muted-foreground">Outcome: {bet.outcome}</p>
-                      <span className="text-[10px] md:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{bet.status}</span>
-                    </div>
-                  </div>
-                ))}
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    className="h-8 px-3 rounded-full bg-background/90 hover:bg-secondary text-[12px] font-semibold disabled:opacity-50 transition-colors"
+                    disabled={!activePagination.hasMore || activeLoading}
+                    onClick={() => {
+                      setActiveSlideDir("next");
+                      setActivePage((p) => p + 1);
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>
               </div>
-            )}
+            </section>
 
-            <div className="flex items-center justify-between pt-2">
-              <p className="text-xs text-muted-foreground">{resolvedPagination.total} results</p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  className="h-8 px-3 rounded-full bg-background/90 hover:bg-secondary text-[12px] font-semibold disabled:opacity-50 transition-colors"
-                  disabled={resolvedPagination.page <= 1 || resolvedLoading}
-                  onClick={() => {
-                    setResolvedSlideDir("prev");
-                    setResolvedPage((p) => Math.max(1, p - 1));
-                  }}
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  className="h-8 px-3 rounded-full bg-background/90 hover:bg-secondary text-[12px] font-semibold disabled:opacity-50 transition-colors"
-                  disabled={!resolvedPagination.hasMore || resolvedLoading}
-                  onClick={() => {
-                    setResolvedSlideDir("next");
-                    setResolvedPage((p) => p + 1);
-                  }}
-                >
-                  Next
-                </button>
+            <section className="rounded-[1.35rem] bg-card/70 p-4 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <History size={18} className="text-muted-foreground" />
+                  <h2 className="text-base md:text-lg font-black">Resolved Bets</h2>
+                </div>
+                <span className="text-[11px] font-semibold text-muted-foreground">Page {resolvedPagination.page}/{resolvedPageCount}</span>
               </div>
-            </div>
-          </section>
+
+              {resolvedLoading && resolvedBets.length === 0 ? (
+                <div className="space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="h-20 rounded-2xl bg-secondary/20 animate-pulse" />
+                  ))}
+                </div>
+              ) : resolvedBets.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-10 text-center">No resolved bets.</p>
+              ) : (
+                <div
+                  key={`resolved-${resolvedPage}-${resolvedSlideDir ?? "idle"}`}
+                  className={cn(
+                    "space-y-3",
+                    resolvedSlideDir === "next" && "paginate-slide-next",
+                    resolvedSlideDir === "prev" && "paginate-slide-prev"
+                  )}
+                >
+                  {resolvedBets.map((bet) => {
+                    const pnl = bet.realizedPnL || 0;
+                    const isWon = pnl > 0;
+                    const isLost = pnl < 0;
+                    const isRefund = pnl === 0;
+                    const resultText = isWon ? "WON" : isLost ? "LOST" : "REFUNDED";
+                    const resultColor = isWon ? "text-emerald-500" : isLost ? "text-destructive" : "text-muted-foreground";
+
+                    return (
+                      <div
+                        key={bet.id}
+                        className="rounded-2xl bg-background/85 p-3.5 hover:bg-secondary/60 transition-colors cursor-pointer"
+                        onClick={() => {
+                          runPageLeaveTransition(
+                            () =>
+                              navigate({
+                                to: "/markets/$id",
+                                params: { id: bet.marketId.toString() },
+                                search: { from: "profile", profileId: !isMe ? profileUser?.id.toString() : undefined, outcomeId: bet.outcomeId },
+                              }),
+                            { className: "page-leaving" }
+                          )
+                        }}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="text-[14px] md:text-[15px] font-semibold truncate pr-2">{bet.market?.title || "Market"}</p>
+                          {isMe ? (
+                            <div className="text-right shrink-0">
+                              <span className={cn("text-[11px] md:text-[12px] font-black uppercase tracking-[0.1em]", resultColor)}>
+                                {resultText}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className={`text-[13px] md:text-sm font-black tabular-nums ${pnlTextClass(pnl)}`}>
+                              {pnl > 0 ? "+" : ""}${pnl.toFixed(2)}
+                            </span>
+                          )}
+                        </div>
+
+                        {isMe && (
+                          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] md:text-[12px]">
+                            <div>
+                              <span className="text-muted-foreground opacity-60 uppercase tracking-[0.1em] text-[9px] font-semibold block mb-0.5">Invested</span>
+                              <span className="font-semibold text-foreground">${bet.amount.toLocaleString(undefined, { minimumFractionDigits: 0 })}</span>
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground opacity-60 uppercase tracking-[0.1em] text-[9px] font-semibold block mb-0.5">Return</span>
+                              <span className={`font-semibold ${pnlTextClass(pnl)}`}>
+                                {pnl > 0 ? "+" : ""}${pnl.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </span>
+                            </div>
+                            {isWon && (
+                              <div className="pl-4 ml-auto text-right">
+                                <span className="text-muted-foreground opacity-60 uppercase tracking-[0.1em] text-[9px] font-semibold block mb-0.5">Total Payout</span>
+                                <span className="font-black text-emerald-500">${(bet.amount + pnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="mt-3 flex items-center justify-between gap-3 pt-3 border-t border-border/40">
+                          <p className="text-[11px] md:text-xs text-muted-foreground font-medium">Outcome: <span className="text-foreground/80">{bet.outcome}</span></p>
+                          {!isMe && <span className="text-[10px] md:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{bet.status}</span>}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between pt-2">
+                <p className="text-xs text-muted-foreground">{resolvedPagination.total} results</p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="h-8 px-3 rounded-full bg-background/90 hover:bg-secondary text-[12px] font-semibold disabled:opacity-50 transition-colors"
+                    disabled={resolvedPagination.page <= 1 || resolvedLoading}
+                    onClick={() => {
+                      setResolvedSlideDir("prev");
+                      setResolvedPage((p) => Math.max(1, p - 1));
+                    }}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    className="h-8 px-3 rounded-full bg-background/90 hover:bg-secondary text-[12px] font-semibold disabled:opacity-50 transition-colors"
+                    disabled={!resolvedPagination.hasMore || resolvedLoading}
+                    onClick={() => {
+                      setResolvedSlideDir("next");
+                      setResolvedPage((p) => p + 1);
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
       )}

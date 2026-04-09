@@ -13,7 +13,7 @@ import {
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
 
-export const app = new Elysia()
+export const app = new Elysia({ bodyLimit: 10 * 1024 * 1024 })
   .get("/", () => ({
     name: "forecast-api",
     status: "ok",
@@ -38,7 +38,11 @@ export const app = new Elysia()
     }
     if (code === "VALIDATION") {
       set.status = 400;
-      return { error: "Invalid request" };
+      return { error: "Invalid request validation" };
+    }
+    if (code === "PARSE") {
+      set.status = 400;
+      return { error: "Failed to parse request body. Please check for invalid data types." };
     }
     // Prinde ORICE altă eroare neașteptată
     set.status = 500;

@@ -107,7 +107,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // We still remove the strict toggle class in case it does exist in stylesheets
     window.setTimeout(() => {
       root.classList.remove(THEME_SWITCH_CLASS);
-    }, 400); // Increased timeout for the longer circle animation
+    }, 1000); // Extended to 1000ms to fully cover React re-renders and animation leaks
   };
 
   return (

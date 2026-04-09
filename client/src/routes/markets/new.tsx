@@ -21,6 +21,11 @@ function CreateMarketPage() {
     outcomes?: string;
     expiresAt?: string;
   }>({});
+  const [showPageAnimation, setShowPageAnimation] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setShowPageAnimation(false), 400);
+    return () => clearTimeout(timer);
+  }, []);
   const [preview, setPreview] = useState({
     title: "",
     description: "",
@@ -85,11 +90,11 @@ function CreateMarketPage() {
   });
 
   return (
-    <div className="min-h-screen bg-background relative overflow-hidden">
+    <div className={`min-h-screen bg-background relative overflow-hidden ${showPageAnimation ? "page-fade-zoom-in" : ""}`}>
       <div className="pointer-events-none absolute -top-48 -right-48 h-[600px] w-[600px] rounded-full bg-primary/5 blur-[120px]" />
       <div className="pointer-events-none absolute -bottom-48 -left-48 h-[600px] w-[600px] rounded-full bg-yes/5 blur-[120px]" />
 
-      <main className="max-w-7xl mx-auto px-6 py-8 md:py-12 pb-32 md:pb-20 relative z-10 space-y-6">
+      <main className="max-w-7xl mx-auto px-6 py-8 md:py-12 pb-32 md:pb-20 relative z-10 space-y-6 app-shell">
         
         <div className="mb-4">
           <BackButton label="Back" />
@@ -220,7 +225,7 @@ function CreateMarketPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-10 sm:h-11 px-6 rounded-xl text-[12px] font-black uppercase tracking-widest gap-2 bg-background shadow-sm hover:bg-primary hover:text-white transition-all w-full sm:w-auto justify-center"
+                    className="h-10 sm:h-11 px-6 rounded-xl text-[12px] font-black uppercase tracking-widest gap-2 bg-background shadow-sm hover:bg-primary hover:text-white active:scale-[0.96] transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] w-full sm:w-auto justify-center"
                     onClick={() => {
                       const current = form.getFieldValue("outcomes");
                       const updated = [...current, ""];
@@ -237,7 +242,7 @@ function CreateMarketPage() {
                   {(field) => (
                     <div className="space-y-4">
                       {field.state.value.map((outcome, index) => (
-                        <div key={index} className="flex items-center gap-2 sm:gap-3 group animate-in slide-in-from-left-2 duration-300" style={{ animationDelay: `${index * 50}ms` }}>
+                        <div key={index} className="flex items-center gap-2 sm:gap-3 group animate-reveal">
                           <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-card dark:bg-secondary/40 border-2 border-primary/20 text-primary flex items-center justify-center text-[15px] sm:text-[16px] font-black shadow-sm shrink-0">
                             {index + 1}
                           </div>
@@ -291,7 +296,7 @@ function CreateMarketPage() {
               {/* Submit / Cancel */}
                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-4">
                 <Button
-                  className="flex-1 min-h-16 sm:min-h-[4.5rem] rounded-[1.25rem] sm:rounded-[1.5rem] px-6 sm:px-8 font-black text-[15px] sm:text-[17px] uppercase tracking-[0.18em] sm:tracking-[0.22em] shadow-xl shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+                  className="flex-1 min-h-16 sm:min-h-[4.5rem] rounded-[1.25rem] sm:rounded-[1.5rem] px-6 sm:px-8 font-black text-[15px] sm:text-[17px] uppercase tracking-[0.18em] sm:tracking-[0.22em] shadow-xl shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
                   type="submit"
                   disabled={isLoading}
                 >
@@ -299,7 +304,7 @@ function CreateMarketPage() {
                 </Button>
                 <Button
                   variant="outline"
-                  className="min-h-16 sm:min-h-[4.5rem] px-10 sm:px-12 rounded-[1.25rem] sm:rounded-[1.5rem] font-black text-[14px] sm:text-[15px] uppercase tracking-[0.15em] sm:tracking-[0.18em] text-muted-foreground hover:bg-secondary transition-all"
+                  className="min-h-16 sm:min-h-[4.5rem] px-10 sm:px-12 rounded-[1.25rem] sm:rounded-[1.5rem] font-black text-[14px] sm:text-[15px] uppercase tracking-[0.15em] sm:tracking-[0.18em] text-muted-foreground hover:bg-secondary active:scale-[0.98] transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
                   onClick={() => navigate({ to: "/" })}
                   disabled={isLoading}
                   type="button"

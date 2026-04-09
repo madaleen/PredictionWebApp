@@ -1,32 +1,28 @@
-type PageLeaveOptions = {
-  className?: string;
-  durationMs?: number;
-  cleanupDelayMs?: number;
-};
+/**
+ * Utility to handle page exit animations before navigating to a new route.
+ * Adds a class to the document element, waits for the animation duration,
+ * then executes the navigation callback.
+ */
+export async function runPageLeaveTransition(
+  navigateFn: () => void | Promise<void>,
+  options: { className?: string; duration?: number } = {}
+) {
+  const { className = "page-leaving", duration = 180 } = options;
 
-export function runPageLeaveTransition(action: () => void, options?: PageLeaveOptions) {
-  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (prefersReducedMotion) {
-    action();
-    return;
-  }
+  // Add the class to trigger the CSS animation
+  document.documentElement.classList.add(className);
 
-  const className = options?.className ?? "page-leaving";
-  const durationMs = options?.durationMs ?? 64;
-  const cleanupDelayMs = options?.cleanupDelayMs ?? 80;
+  // Wait for the animation to complete
+  await new Promise((resolve) => setTimeout(resolve, duration));
 
-  const root = document.documentElement;
-  root.classList.add(className);
+  // Perform the actual navigation
+  await navigateFn();
 
-  window.setTimeout(() => {
-    try {
-      action();
-    } catch (err) {
-      console.error("Navigation action failed during transition:", err);
-    } finally {
-      window.setTimeout(() => {
-        root.classList.remove(className);
-      }, cleanupDelayMs);
-    }
-  }, durationMs);
+  // Remove the class after navigation so the next page doesn't start in a "leaving" state
+  // We use a small timeout to ensure the new DOM is ready
+  requestAnimationFrame(() => {
+    document.documentElement.classList.remove(className);
+    document.documentElement.classList.remove("page-leaving-backward");
+    document.documentElement.classList.remove("page-leaving-dissolve");
+  });
 }

@@ -35,34 +35,35 @@ interface NavbarProps {
 export function Navbar({ searchQuery, setSearchQuery, showSearch = true }: NavbarProps) {
   const navigate = useNavigate();
   const { location } = useRouterState();
-  const pathname = location.pathname;
   const { user, logout, isAuthenticated } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
+  
+  const pathname = location.pathname;
   const isDark = resolvedTheme === "dark";
 
   if (!isAuthenticated) return null;
 
   return (
     <>
-      {/* Mobile Top Panel - Non-sticky */}
-      <nav className="md:hidden w-full border-b border-border/40 bg-background/80 backdrop-blur-xl px-6 h-16 flex items-center justify-between">
-        <span 
+      {/* Mobile Top Panel - Sticky */}
+      <nav className="sticky top-0 z-50 md:hidden w-full border-b border-border/40 bg-background/80 backdrop-blur-xl px-6 h-16 flex items-center justify-between">
+        <span
           className="text-[22px] font-black tracking-tighter cursor-pointer"
-          onClick={() => navigate({ to: "/" })}
+          onClick={() => runPageLeaveTransition(() => navigate({ to: "/" }), { className: "page-leaving-dissolve", duration: 120 })}
         >
           Vertigo
         </span>
         <Badge variant="default" className="bg-primary text-primary-foreground border-none font-black uppercase tracking-[0.15em] text-[10px] px-3.5 py-1.5 shadow-md shadow-primary/20">
-          {pathname === "/" ? "Markets" : 
-           pathname === "/leaderboard" ? "Rank" : 
-           pathname.startsWith("/profile") ? "User" : 
-           pathname === "/settings" ? "System" : 
-           pathname.startsWith("/markets/") ? "Bets" : "Vertigo"}
+          {pathname === "/" ? "Markets" :
+            pathname === "/leaderboard" ? "Rank" :
+              pathname.startsWith("/profile") ? "User" :
+                pathname === "/settings" ? "System" :
+                  pathname.startsWith("/markets/") ? "Bets" : "Vertigo"}
         </Badge>
       </nav>
 
-      {/* Desktop Navigation - Non-sticky */}
-      <nav className="hidden md:flex w-full border-b border-border/40 bg-background/50 backdrop-blur-3xl h-20 items-center overflow-hidden">
+      {/* Desktop Navigation - Sticky */}
+      <nav className="sticky top-0 z-50 hidden md:flex w-full border-b border-border/40 bg-background/50 backdrop-blur-3xl h-20 items-center overflow-hidden">
         <div className="w-full max-w-7xl mx-auto px-6 h-20 flex items-center justify-between gap-6">
 
           {/* Brand */}
@@ -70,45 +71,45 @@ export function Navbar({ searchQuery, setSearchQuery, showSearch = true }: Navba
             <button
               type="button"
               className="text-[26px] font-black text-foreground tracking-tighter cursor-pointer hover:text-primary transition-colors"
-              onClick={() => pathname === "/" ? window.scrollTo({ top: 0, behavior: "smooth" }) : navigate({ to: "/" })}
+              onClick={() => pathname === "/" ? window.scrollTo({ top: 0, behavior: "smooth" }) : runPageLeaveTransition(() => navigate({ to: "/" }), { className: "page-leaving-dissolve", duration: 120 })}
             >
               Vertigo
             </button>
 
             {/* Navigation Links */}
             <div className="flex items-center gap-2">
-              <Link
-                to="/"
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-[16px] font-black transition-all ${
-                  pathname === "/" 
-                    ? "bg-primary/10 text-primary shadow-sm" 
+              <button
+                type="button"
+                onClick={() => runPageLeaveTransition(() => navigate({ to: "/" }), { className: "page-leaving-dissolve", duration: 120 })}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-[16px] font-black transition-all ${pathname === "/"
+                    ? "bg-primary/10 text-primary shadow-sm"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                }`}
+                  }`}
               >
                 <BarChart2 size={20} strokeWidth={2.5} />
                 <span>Markets</span>
-              </Link>
-              <Link
-                to="/leaderboard"
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-[16px] font-black transition-all ${
-                  pathname === "/leaderboard" 
-                    ? "bg-primary/10 text-primary shadow-sm" 
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate({ to: "/leaderboard" })}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-[16px] font-black transition-all ${pathname === "/leaderboard"
+                    ? "bg-primary/10 text-primary shadow-sm"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                }`}
+                  }`}
               >
                 <Trophy size={20} strokeWidth={2.5} />
                 <span>Leaderboard</span>
-              </Link>
+              </button>
             </div>
           </div>
 
-          {/* Search */}
+          {/* Search Bar - Next to Links */}
           {showSearch && setSearchQuery && (
-            <div className="flex-1 max-w-lg hidden lg:block relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/60 pointer-events-none" size={18} />
+            <div className="flex-1 max-w-md hidden md:block relative animate-in fade-in slide-in-from-left-4 duration-500">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50 pointer-events-none" size={18} />
               <Input
-                className="w-full pl-11 h-12 text-[15px] font-medium bg-secondary/60 border-transparent focus-visible:bg-background focus-visible:border-primary/20 rounded-[1.25rem] shadow-none transition-all"
-                placeholder="Search markets..."
+                className="w-full pl-11 h-12 text-[14px] font-bold bg-secondary/40 border-transparent focus-visible:bg-secondary/60 focus-visible:border-primary/20 rounded-full shadow-none transition-all placeholder:text-muted-foreground/40"
+                placeholder="Find markets..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -122,7 +123,7 @@ export function Navbar({ searchQuery, setSearchQuery, showSearch = true }: Navba
               type="button"
               aria-label="Toggle theme"
               onClick={(e) => setTheme(isDark ? "light" : "dark", e)}
-              className="h-12 w-12 flex items-center justify-center rounded-2xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all active:scale-95 border border-transparent hover:border-primary/20"
+              className="h-12 w-12 flex items-center justify-center rounded-2xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all border border-transparent hover:border-primary/20"
             >
               {isDark ? <Sun size={20} /> : <Moon size={20} />}
             </button>
@@ -131,9 +132,9 @@ export function Navbar({ searchQuery, setSearchQuery, showSearch = true }: Navba
             {user?.role !== "admin" ? (
               <Button
                 size="lg"
-                className="hidden sm:flex h-12 rounded-[1.25rem] px-6 text-[15px] font-black gap-2.5 shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all active:scale-95"
+                className="hidden sm:flex h-12 rounded-[1.25rem] px-6 text-[15px] font-black gap-2.5 shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all"
                 onClick={() =>
-                  runPageLeaveTransition(() => navigate({ to: "/markets/new" }), { className: "page-leaving" })
+                  runPageLeaveTransition(() => navigate({ to: "/markets/new" }), { className: "page-leaving-dissolve", duration: 120 })
                 }
               >
                 <Plus size={20} strokeWidth={3} /> New Market
@@ -164,7 +165,7 @@ export function Navbar({ searchQuery, setSearchQuery, showSearch = true }: Navba
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex items-center gap-4 h-12 pl-2 pr-5 rounded-full border border-border/60 bg-card hover:border-primary/30 hover:bg-secondary/50 transition-all shadow-sm cursor-pointer active:scale-95 group"
+                  className="flex items-center gap-4 h-12 pl-2 pr-5 rounded-full border border-border/60 bg-card hover:border-primary/30 hover:bg-secondary/50 transition-all shadow-sm cursor-pointer group"
                 >
                   <div className="w-8 h-8 rounded-full bg-secondary border border-border flex items-center justify-center overflow-hidden flex-shrink-0 group-hover:border-primary/20 transition-colors">
                     {user?.avatarUrl ? (
@@ -180,7 +181,7 @@ export function Navbar({ searchQuery, setSearchQuery, showSearch = true }: Navba
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                className="w-64 mt-3 p-2 rounded-[1.75rem] border border-border/60 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.5)] bg-card/96 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-200"
+                className="w-64 mt-3 p-2 rounded-[1.75rem] border border-border/60 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.5)] bg-card/96 backdrop-blur-xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 duration-150 will-change-[transform,opacity]"
               >
                 <DropdownMenuLabel className="px-4 py-3.5">
                   <div className="flex items-center gap-3.5">
@@ -206,19 +207,13 @@ export function Navbar({ searchQuery, setSearchQuery, showSearch = true }: Navba
                 <DropdownMenuSeparator className="mx-2 my-1 bg-border/50" />
                 <DropdownMenuItem
                   className="px-4 py-3 rounded-2xl text-[15px] font-bold gap-3 cursor-pointer transition-all duration-200 focus:bg-primary/5 focus:text-primary group"
-                  onClick={() =>
-                    runPageLeaveTransition(() => navigate({ to: "/profile" }), { className: "page-leaving" })
-                  }
+                  onClick={() => runPageLeaveTransition(() => navigate({ to: "/profile" }), { className: "page-leaving-dissolve" })}
                 >
                   <UserIcon size={18} className="text-muted-foreground group-focus:text-primary transition-colors" /> Profile
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="px-4 py-3 rounded-2xl text-[15px] font-bold gap-3 cursor-pointer transition-all duration-200 focus:bg-primary/5 focus:text-primary group"
-                  onClick={() =>
-                    runPageLeaveTransition(() => navigate({ to: "/settings", search: { from: "settings" } }), {
-                      className: "page-leaving",
-                    })
-                  }
+                  onClick={() => navigate({ to: "/settings", search: { from: "settings" } })}
                 >
                   <Settings size={18} className="text-muted-foreground group-focus:text-primary transition-colors" /> Settings
                 </DropdownMenuItem>
@@ -227,7 +222,7 @@ export function Navbar({ searchQuery, setSearchQuery, showSearch = true }: Navba
                   className="px-4 py-3 rounded-2xl text-[15px] font-bold gap-3 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/5 transition-all duration-200 group"
                   onClick={() => logout()}
                 >
-                  <LogOut size={18} className="group-focus:rotate-12 transition-transform" /> Sign Out
+                  <LogOut size={18} className="group-focus:rotate-12 group-hover:translate-y-1 transition-transform" /> Sign Out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

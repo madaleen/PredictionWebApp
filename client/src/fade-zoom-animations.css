@@ -1,0 +1,25 @@
+@keyframes fade-zoom-in-viscoelastic {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.page-fade-zoom-in .app-shell {
+  animation: fade-zoom-in-viscoelastic 320ms var(--ease-ios) forwards;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-fade-zoom-in .app-shell,
+  .animate-stagger,
+  .paginate-slide-next,
+  .paginate-slide-prev {
+    animation: none !important;
+    transition: none !important;
+  }
+}

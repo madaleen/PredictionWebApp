@@ -6,8 +6,9 @@ import { runPageLeaveTransition } from "@/lib/page-transition";
 export function MobileNav() {
   const navigate = useNavigate();
   const routerState = useRouterState();
-  const pathname = routerState.location.pathname;
   const { isAuthenticated, user, isLoading } = useAuth();
+
+  const pathname = routerState.location.pathname;
 
   if (isLoading || !isAuthenticated || pathname.startsWith("/auth")) return null;
 
@@ -22,15 +23,15 @@ export function MobileNav() {
     runPageLeaveTransition(() =>
       navigate({
         to: "/",
-        search: (prev) => ({
-          page: prev.page ?? 1,
-          search: prev.search ?? "",
-          status: prev.status ?? "active",
-          sortBy: prev.sortBy ?? "createdAt",
-          order: prev.order ?? "desc",
-        }),
+        search: {
+          page: 1,
+          search: "",
+          status: "active",
+          sortBy: "createdAt",
+          order: "desc",
+        },
       }),
-      { className: "page-leaving" }
+      { className: "page-leaving-dissolve", duration: 120 }
     );
   };
 
@@ -48,7 +49,7 @@ export function MobileNav() {
           q: prev.q ?? "",
         }),
       }),
-      { className: "page-leaving" }
+      { className: "page-leaving-dissolve" }
     );
   };
 
@@ -58,7 +59,7 @@ export function MobileNav() {
       return;
     }
 
-    runPageLeaveTransition(() => navigate({ to: "/profile" }), { className: "page-leaving" });
+    runPageLeaveTransition(() => navigate({ to: "/profile" }), { className: "page-leaving-dissolve" });
   };
 
   const handleGoSettings = () => {
@@ -69,7 +70,7 @@ export function MobileNav() {
 
     runPageLeaveTransition(
       () => navigate({ to: "/settings", search: { from: "settings" } }),
-      { className: "page-leaving" }
+      { className: "page-leaving-dissolve" }
     );
   };
 
@@ -78,15 +79,14 @@ export function MobileNav() {
 
       {/* Mobile Bottom Navigation - Ethereal Floating Glass */}
       <div className="md:hidden fixed bottom-4 left-3 right-3 z-50 flex justify-center pointer-events-none mobile-floating-nav">
-        <nav 
+        <nav
           className="pointer-events-auto h-14 w-full max-w-[480px] rounded-full border border-white/10 dark:border-white/5 ring-1 ring-black/5 bg-background/25 backdrop-blur-3xl flex items-center justify-around px-2 shadow-[0_12px_44px_-16px_rgba(0,0,0,0.3)] transition-all duration-500 animate-in fade-in slide-in-from-bottom-2"
         >
           {/* Home */}
           <button
             onClick={handleGoHome}
-            className={`relative flex flex-col items-center justify-center w-12 h-12 transition-all duration-300 active:scale-90 group ${
-              isActive("/") ? "text-primary" : "text-muted-foreground hover:text-foreground"
-            }`}
+            className={`relative flex flex-col items-center justify-center w-12 h-12 transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.94] group ${isActive("/") ? "text-primary" : "text-muted-foreground hover:text-foreground"
+              }`}
             aria-label="Home"
           >
             {isActive("/") && (
@@ -98,9 +98,8 @@ export function MobileNav() {
           {/* Leaderboard */}
           <button
             onClick={handleGoLeaderboard}
-            className={`relative flex flex-col items-center justify-center w-12 h-12 transition-all duration-300 active:scale-90 group ${
-              isActive("/leaderboard") ? "text-primary" : "text-muted-foreground hover:text-foreground"
-            }`}
+            className={`relative flex flex-col items-center justify-center w-12 h-12 transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.94] group ${isActive("/leaderboard") ? "text-primary" : "text-muted-foreground hover:text-foreground"
+              }`}
             aria-label="Leaderboard"
           >
             {isActive("/leaderboard") && (
@@ -114,8 +113,8 @@ export function MobileNav() {
             <div className="absolute inset-0 bg-primary/20 blur-2xl rounded-full scale-150 animate-pulse duration-[4000ms]" />
             {user?.role !== "admin" ? (
               <button
-                onClick={() => runPageLeaveTransition(() => navigate({ to: "/markets/new" }), { className: "page-leaving" })}
-                className="relative flex items-center justify-center w-14 h-14 rounded-full bg-primary text-white shadow-[0_12px_32px_-8px_rgba(37,99,235,0.45)] hover:scale-105 active:scale-90 transition-all border-[4px] border-background/30 backdrop-blur-3xl"
+                onClick={() => runPageLeaveTransition(() => navigate({ to: "/markets/new" }), { className: "page-leaving-dissolve", duration: 120 })}
+                className="relative flex items-center justify-center w-14 h-14 rounded-full bg-primary text-white shadow-[0_12px_32px_-8px_rgba(37,99,235,0.45)] hover:scale-[1.03] active:scale-[0.94] transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] border-[4px] border-background/30 backdrop-blur-3xl"
                 aria-label="Create Market"
               >
                 <Plus size={34} strokeWidth={3} />
@@ -134,7 +133,7 @@ export function MobileNav() {
                     }),
                   })
                 }
-                className="relative flex items-center justify-center w-14 h-14 rounded-full bg-secondary text-foreground shadow-xl hover:scale-105 active:scale-90 transition-all border-[4px] border-background/30 backdrop-blur-3xl"
+                className="relative flex items-center justify-center w-14 h-14 rounded-full bg-secondary text-foreground shadow-xl hover:scale-[1.03] active:scale-[0.94] transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] border-[4px] border-background/30 backdrop-blur-3xl"
                 aria-label="Admin Mode"
               >
                 <ShieldCheck size={30} strokeWidth={2.5} />
@@ -145,9 +144,8 @@ export function MobileNav() {
           {/* Profile */}
           <button
             onClick={handleGoProfile}
-            className={`relative flex flex-col items-center justify-center w-12 h-12 transition-all duration-300 active:scale-90 group ${
-              isActive("/profile") ? "text-primary" : "text-muted-foreground hover:text-foreground"
-            }`}
+            className={`relative flex flex-col items-center justify-center w-12 h-12 transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.94] group ${isActive("/profile") ? "text-primary" : "text-muted-foreground hover:text-foreground"
+              }`}
             aria-label="Profile"
           >
             {isActive("/profile") && (
@@ -165,9 +163,8 @@ export function MobileNav() {
           {/* Settings */}
           <button
             onClick={handleGoSettings}
-            className={`relative flex flex-col items-center justify-center w-12 h-12 transition-all duration-300 active:scale-90 group ${
-              isActive("/settings") ? "text-primary" : "text-muted-foreground hover:text-foreground"
-            }`}
+            className={`relative flex flex-col items-center justify-center w-12 h-12 transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.94] group ${isActive("/settings") ? "text-primary" : "text-muted-foreground hover:text-foreground"
+              }`}
             aria-label="Settings"
           >
             {isActive("/settings") && (
