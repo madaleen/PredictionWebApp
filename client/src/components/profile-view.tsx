@@ -367,7 +367,7 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
         <div className="relative flex flex-col gap-4">
           <div className="flex items-start justify-between gap-3 min-w-0">
             <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="size-14 md:size-16 rounded-full overflow-hidden bg-secondary flex items-center justify-center shrink-0">
+              <div className="size-14 md:size-16 rounded-full overflow-hidden bg-secondary flex items-center justify-center shrink-0 relative group">
                 {profileUser.avatarUrl ? (
                   <img
                     src={profileUser.avatarUrl}
