@@ -6,9 +6,9 @@ export const betRoutes = new Elysia({ prefix: "/bets" })
   .use(authMiddleware)
   .post("/", handlePlaceBetFlat, {
     body: t.Object({
-      market_id: t.Number(),
-      outcome_id: t.Number(),
-      amount: t.Number(),
+      market_id: t.Numeric(),
+      outcome_id: t.Numeric(),
+      amount: t.Numeric(),
     }),
   })
   .get("/me", handleGetMyBets, {

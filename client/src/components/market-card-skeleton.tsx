@@ -8,7 +8,7 @@ export function MarketCardSkeleton() {
           <div className="w-8 h-8 rounded-xl bg-secondary/80" />
           <div className="h-3 w-20 bg-secondary/80 rounded-full" />
         </div>
-        
+
         <div className="space-y-3">
           <div className="h-6 w-full bg-secondary/80 rounded-lg" />
           <div className="h-6 w-3/4 bg-secondary/80 rounded-lg" />

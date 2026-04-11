@@ -8,19 +8,19 @@ import { Badge } from "@/components/ui/badge";
 import { Navbar } from "@/components/navbar";
 import { LoadingScreen } from "@/components/loading-screen";
 import { cn } from "@/lib/utils";
-import { 
-  TrendingUp, 
-  Clock, 
-  Users, 
-  ExternalLink, 
+import {
+  TrendingUp,
+  Clock,
+  Users,
+  ExternalLink,
   BarChart2,
   AlertCircle,
   LayoutGrid,
   ArrowUpDown,
   Filter,
-  Wallet
+  Wallet,
 } from "lucide-react";
-import { 
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -58,13 +58,17 @@ function MarketsPage() {
   const search = Route.useSearch();
 
   const [markets, setMarkets] = useState<Market[]>([]);
-  const [marketStats, setMarketStats] = useState<MarketStats>({ totalMarkets: 0, totalVolume: 0, totalParticipants: 0 });
+  const [marketStats, setMarketStats] = useState<MarketStats>({
+    totalMarkets: 0,
+    totalVolume: 0,
+    totalParticipants: 0,
+  });
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, hasMore: false });
   const betsGridRef = useRef<HTMLDivElement | null>(null);
   const shouldScrollToBetsRef = useRef(false);
   const hasLoadedOnceRef = useRef(false);
-  const realtimeRefreshTimerRef = useRef<number | null>(null);
   const pendingRestoreYRef = useRef<number | null>(null);
   const pendingRestoreRetriesRef = useRef(0);
   const [pageSlideDirection, setPageSlideDirection] = useState<"next" | "prev" | null>(null);
@@ -154,14 +158,14 @@ function MarketsPage() {
       }
 
       const [data, stats] = await Promise.all([
-        api.listMarkets({ 
-        page, 
-        limit: 20, 
-        search: searchQuery,
-        status: status,
-        sortBy: sortBy,
-        order: order
-      }),
+        api.listMarkets({
+          page,
+          limit: 20,
+          search: searchQuery,
+          status: status,
+          sortBy: sortBy,
+          order: order,
+        }),
         api.getMarketStats(),
       ]);
 
@@ -169,8 +173,10 @@ function MarketsPage() {
       setPagination(data.pagination);
       setMarketStats(stats);
       hasLoadedOnceRef.current = true;
-    } catch {
-      // Silently fail or handle error state
+    } catch (err) {
+      if (isInitialLoad) {
+        setError(err instanceof Error ? err.message : "Failed to load markets. Please retry.");
+      }
     } finally {
       if (isInitialLoad) {
         setIsLoading(false);
@@ -201,34 +207,17 @@ function MarketsPage() {
     }
   }, [pageSlideDirection]);
 
-
-  // Real-time updates via SSE
+  // Smart Polling (Bulletproof Real-time Synchronization)
   useEffect(() => {
     if (!isAuthenticated) return;
-    const es = new EventSource(`${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/realtime/events`);
 
-    const queueRealtimeRefresh = () => {
-      if (realtimeRefreshTimerRef.current !== null) {
-        window.clearTimeout(realtimeRefreshTimerRef.current);
-      }
+    // Refresh data every 5 seconds to guarantee demo stability
+    const interval = setInterval(() => {
+      loadData();
+    }, 5000);
 
-      realtimeRefreshTimerRef.current = window.setTimeout(() => {
-        loadData();
-        realtimeRefreshTimerRef.current = null;
-      }, 180);
-    };
-
-    es.addEventListener("market_updated", queueRealtimeRefresh);
-    es.addEventListener("market_resolved", queueRealtimeRefresh);
-    
-    return () => {
-      if (realtimeRefreshTimerRef.current !== null) {
-        window.clearTimeout(realtimeRefreshTimerRef.current);
-        realtimeRefreshTimerRef.current = null;
-      }
-      es.close();
-    };
-  }, [isAuthenticated]);
+    return () => clearInterval(interval);
+  }, [isAuthenticated, page, searchQuery, status, sortBy, order]);
 
   const filtered = useMemo(() => markets, [markets]);
 
@@ -249,10 +238,17 @@ function MarketsPage() {
             Create and participate in prediction markets. Place bets, track outcomes, earn winnings.
           </p>
           <div className="flex gap-3 justify-center">
-            <Button className="rounded-xl h-10 px-6 font-semibold" onClick={() => navigate({ to: "/auth/login" })}>
+            <Button
+              className="rounded-xl h-10 px-6 font-semibold"
+              onClick={() => navigate({ to: "/auth/login" })}
+            >
               Sign In
             </Button>
-            <Button variant="outline" className="rounded-xl h-10 px-6 font-semibold" onClick={() => navigate({ to: "/auth/register" })}>
+            <Button
+              variant="outline"
+              className="rounded-xl h-10 px-6 font-semibold"
+              onClick={() => navigate({ to: "/auth/register" })}
+            >
               Create Account
             </Button>
           </div>
@@ -268,14 +264,17 @@ function MarketsPage() {
     );
   }
 
-
-
   return (
-    <div className={cn("min-h-screen bg-background pb-20 transition-opacity duration-300", showPageAnimation ? "page-fade-zoom-in" : "")}> 
-      <Navbar 
-        showSearch={true} 
-        searchQuery={searchQuery} 
-        setSearchQuery={(q) => updateSearchParams({ search: q, page: 1 })} 
+    <div
+      className={cn(
+        "min-h-screen bg-background pb-20 transition-opacity duration-300",
+        showPageAnimation ? "page-fade-zoom-in" : "",
+      )}
+    >
+      <Navbar
+        showSearch={true}
+        searchQuery={searchQuery}
+        setSearchQuery={(q) => updateSearchParams({ search: q, page: 1 })}
       />
 
       <main className="max-w-7xl mx-auto px-6 py-6 pb-28 md:pb-20 relative z-10 space-y-8 app-shell">
@@ -293,9 +292,15 @@ function MarketsPage() {
                   <Wallet size={14} />
                 </div>
                 <div className="leading-tight">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Wallet Balance</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                    Wallet Balance
+                  </p>
                   <p className="text-[14px] font-semibold tabular-nums text-foreground">
-                    ${Number(user?.balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    $
+                    {Number(user?.balance || 0).toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
                   </p>
                 </div>
               </div>
@@ -306,37 +311,65 @@ function MarketsPage() {
         {/* Stats row - Grand Scale Premium Architecture */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8 mb-10 md:mb-16">
           {[
-            { label: "Total Markets", value: marketStats.totalMarkets.toLocaleString(), icon: BarChart2, color: "text-blue-500" },
-            { label: "Total Volume", value: `$${marketStats.totalVolume.toLocaleString(undefined, { maximumFractionDigits: 0 })}`, icon: TrendingUp, color: "text-emerald-500" },
-            { label: "Participants", value: marketStats.totalParticipants.toLocaleString(), icon: Users, color: "text-purple-500" },
+            {
+              label: "Total Markets",
+              value: marketStats.totalMarkets.toLocaleString(),
+              icon: BarChart2,
+              color: "text-blue-500",
+            },
+            {
+              label: "Total Volume",
+              value: `$${marketStats.totalVolume.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+              icon: TrendingUp,
+              color: "text-emerald-500",
+            },
+            {
+              label: "Participants",
+              value: marketStats.totalParticipants.toLocaleString(),
+              icon: Users,
+              color: "text-purple-500",
+            },
           ].map(({ label, value, icon: Icon, color }) => (
-            <div key={label} className="bg-card border border-border/60 shadow-xl shadow-black/5 rounded-[2rem] lg:rounded-[2.5rem] p-6 lg:p-10 transition-all hover:bg-secondary/15 group">
+            <div
+              key={label}
+              className="bg-card border border-border/60 shadow-xl shadow-black/5 rounded-[2rem] lg:rounded-[2.5rem] p-6 lg:p-10 transition-all hover:bg-secondary/15 group"
+            >
               <div className="flex items-center gap-4 mb-4 md:mb-8">
-                <div className={`w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl bg-secondary flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner`}>
+                <div
+                  className={`w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl bg-secondary flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner`}
+                >
                   <Icon size={20} className={color} />
                 </div>
-                <p className="text-[12px] md:text-[14px] font-semibold uppercase tracking-[0.14em] text-muted-foreground opacity-65">{label}</p>
+                <p className="text-[12px] md:text-[14px] font-semibold uppercase tracking-[0.14em] text-muted-foreground opacity-65">
+                  {label}
+                </p>
               </div>
-              <p className="text-3xl md:text-5xl font-semibold tracking-tight tabular-nums">{value}</p>
+              <p className="text-3xl md:text-5xl font-semibold tracking-tight tabular-nums">
+                {value}
+              </p>
             </div>
           ))}
         </div>
 
-           <div ref={betsGridRef} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-8">
-           <h2 className="text-2xl font-semibold tracking-tight flex items-center gap-3">
-             <LayoutGrid className="text-primary/70" size={24} /> Market Inventory
+        <div
+          ref={betsGridRef}
+          className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-8"
+        >
+          <h2 className="text-2xl font-semibold tracking-tight flex items-center gap-3">
+            <LayoutGrid className="text-primary/70" size={24} /> Market Inventory
           </h2>
-           <div className="flex items-center gap-2 self-start sm:self-auto">
-             <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 whitespace-nowrap">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-               <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.08em] sm:tracking-[0.12em] text-emerald-600 whitespace-nowrap">Real-time</span>
-             </div>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 whitespace-nowrap">
+              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.08em] sm:tracking-[0.12em] text-emerald-600 whitespace-nowrap">
+                Real-time
+              </span>
+            </div>
           </div>
         </div>
 
         {/* Unified Filters Bar */}
         <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-card/95 border border-border/60 p-4 rounded-[2rem] shadow-sm mb-8 backdrop-blur-sm">
-          
           <div className="flex items-center gap-1 bg-secondary/40 p-1.5 rounded-full h-12 md:h-14 w-full md:w-auto shrink-0">
             {(["active", "resolved"] as const).map((s) => (
               <button
@@ -344,42 +377,70 @@ function MarketsPage() {
                 onClick={() => updateSearchParams({ status: s, page: 1 })}
                 className={cn(
                   "flex-1 md:flex-none px-8 h-full rounded-full text-[12px] font-bold uppercase tracking-[0.1em] transition-all",
-                  status === s 
-                    ? "bg-background text-foreground shadow-sm" 
-                    : "text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100"
+                  status === s
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100",
                 )}
               >
                 {s}
               </button>
             ))}
           </div>
-            
-            {/* Sort By Container */}
-            <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
+
+          {/* Sort By Container */}
+          <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
             <div className="hidden md:flex items-center justify-center gap-2 px-5 h-12 md:h-14 bg-secondary/15 rounded-full border border-border/10 text-muted-foreground shrink-0">
               <Filter size={14} />
-              <span className="text-[11px] font-bold uppercase tracking-[0.1em] whitespace-nowrap opacity-70">Sort by</span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.1em] whitespace-nowrap opacity-70">
+                Sort by
+              </span>
             </div>
-              
-              <Select value={sortBy} onValueChange={(val: string) => updateSearchParams({ sortBy: val as "createdAt" | "totalMarketBets" | "participantCount", page: 1 })}>
-                <SelectTrigger className="flex-1 md:w-[180px] md:flex-none h-12 md:h-14 rounded-full bg-background border-border/60 text-[12px] font-bold uppercase tracking-[0.05em] px-5 focus:ring-0 shadow-sm shrink-0">
-                  <SelectValue placeholder="Sort by" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[1.5px] border-border/60 shadow-xl">
-                  <SelectItem value="createdAt" className="text-[11px] font-bold uppercase tracking-[0.09em]">Creation Date</SelectItem>
-                  <SelectItem value="totalMarketBets" className="text-[11px] font-bold uppercase tracking-[0.09em]">Bet Volume</SelectItem>
-                  <SelectItem value="participantCount" className="text-[11px] font-bold uppercase tracking-[0.09em]">Participants</SelectItem>
-                </SelectContent>
-              </Select>
-              
-              <Button 
-                variant="outline" 
-                size="icon" 
-                className="h-12 w-12 md:h-14 md:w-14 rounded-full border border-border/60 bg-background hover:bg-secondary/40 shrink-0 shadow-sm items-center justify-center flex"
-                onClick={() => updateSearchParams({ order: order === "desc" ? "asc" : "desc" })}
-              >
-                <ArrowUpDown size={16} className={cn("transition-transform", order === "asc" && "rotate-180")} />
-              </Button>
+
+            <Select
+              value={sortBy}
+              onValueChange={(val: string) =>
+                updateSearchParams({
+                  sortBy: val as "createdAt" | "totalMarketBets" | "participantCount",
+                  page: 1,
+                })
+              }
+            >
+              <SelectTrigger className="flex-1 md:w-[180px] md:flex-none h-12 md:h-14 rounded-full bg-background border-border/60 text-[12px] font-bold uppercase tracking-[0.05em] px-5 focus:ring-0 shadow-sm shrink-0">
+                <SelectValue placeholder="Sort by" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-[1.5px] border-border/60 shadow-xl">
+                <SelectItem
+                  value="createdAt"
+                  className="text-[11px] font-bold uppercase tracking-[0.09em]"
+                >
+                  Creation Date
+                </SelectItem>
+                <SelectItem
+                  value="totalMarketBets"
+                  className="text-[11px] font-bold uppercase tracking-[0.09em]"
+                >
+                  Bet Volume
+                </SelectItem>
+                <SelectItem
+                  value="participantCount"
+                  className="text-[11px] font-bold uppercase tracking-[0.09em]"
+                >
+                  Participants
+                </SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-12 w-12 md:h-14 md:w-14 rounded-full border border-border/60 bg-background hover:bg-secondary/40 shrink-0 shadow-sm items-center justify-center flex"
+              onClick={() => updateSearchParams({ order: order === "desc" ? "asc" : "desc" })}
+            >
+              <ArrowUpDown
+                size={16}
+                className={cn("transition-transform", order === "asc" && "rotate-180")}
+              />
+            </Button>
           </div>
         </div>
 
@@ -394,12 +455,31 @@ function MarketsPage() {
         >
           {isLoading ? (
             Array.from({ length: 6 }).map((_, i) => (
-              <Card key={i} className="h-[320px] rounded-[2rem] border-border/60 animate-pulse bg-secondary/20" />
+              <Card
+                key={i}
+                className="h-[320px] rounded-[2rem] border-border/60 animate-pulse bg-secondary/20"
+              />
             ))
+          ) : error && filtered.length === 0 ? (
+            <div className="col-span-full py-20 text-center space-y-4">
+              <AlertCircle size={48} className="mx-auto text-destructive/40 mb-4" />
+              <p className="text-lg font-medium text-muted-foreground">
+                Failed to load markets.
+              </p>
+              <p className="text-sm text-muted-foreground/60">{error}</p>
+              <button
+                onClick={() => loadData()}
+                className="mt-2 text-[12px] font-bold uppercase tracking-widest text-primary hover:underline"
+              >
+                Try again
+              </button>
+            </div>
           ) : filtered.length === 0 ? (
             <div className="col-span-full py-20 text-center">
               <AlertCircle size={48} className="mx-auto text-muted-foreground/30 mb-4" />
-              <p className="text-lg font-medium text-muted-foreground">No active markets matched your criteria.</p>
+              <p className="text-lg font-medium text-muted-foreground">
+                No active markets matched your criteria.
+              </p>
             </div>
           ) : (
             filtered.map((market) => (
@@ -415,12 +495,15 @@ function MarketsPage() {
               >
                 <CardHeader className="p-8 pb-4 space-y-4">
                   <div className="flex justify-between items-start gap-4">
-                    <Badge variant="secondary" className="bg-primary/5 text-primary border-none text-[10px] font-semibold uppercase tracking-[0.12em] px-3 py-1 rounded-full">
+                    <Badge
+                      variant="secondary"
+                      className="bg-primary/5 text-primary border-none text-[10px] font-semibold uppercase tracking-[0.12em] px-3 py-1 rounded-full"
+                    >
                       {market.category}
                     </Badge>
                     <div className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground/60 tabular-nums">
                       <Clock size={12} />
-                      {market.expiresAt ? new Date(market.expiresAt).toLocaleDateString() : 'N/A'}
+                      {market.expiresAt ? new Date(market.expiresAt).toLocaleDateString() : "N/A"}
                     </div>
                   </div>
                   <CardTitle className="text-xl md:text-2xl font-semibold tracking-tight leading-tight group-hover:text-primary transition-colors min-h-[3.5rem] line-clamp-2">
@@ -431,45 +514,55 @@ function MarketsPage() {
                   <div className="flex flex-1 flex-col">
                     <div className="flex justify-between items-end">
                       <div className="space-y-1">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Total Liquidity</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
+                          Total Liquidity
+                        </p>
                         <p className="text-3xl md:text-4xl font-black tabular-nums tracking-tight text-foreground">
-                          ${market.totalMarketBets?.toLocaleString() || '0'}
+                          ${market.totalMarketBets?.toLocaleString() || "0"}
                         </p>
                       </div>
                       <div className="flex flex-col items-end gap-1">
-                         <div className="flex -space-x-2">
-                            {[1,2,3].map(i => (
-                               <div key={i} className="w-6 h-6 rounded-full border-2 border-background bg-secondary flex items-center justify-center text-[8px] font-bold text-muted-foreground">
-                                  {String.fromCharCode(64 + i)}
-                               </div>
-                            ))}
-                         </div>
-                         <p className="text-[10px] font-medium text-muted-foreground opacity-60">Live Activity</p>
+                        <div className="flex -space-x-2">
+                          {[1, 2, 3].map((i) => (
+                            <div
+                              key={i}
+                              className="w-6 h-6 rounded-full border-2 border-background bg-secondary flex items-center justify-center text-[8px] font-bold text-muted-foreground"
+                            >
+                              {String.fromCharCode(64 + i)}
+                            </div>
+                          ))}
+                        </div>
+                        <p className="text-[10px] font-medium text-muted-foreground opacity-60">
+                          Live Activity
+                        </p>
                       </div>
                     </div>
-                    
-                      <div className="mt-auto pt-8 md:pt-10 grid grid-cols-2 gap-3 md:gap-4">
-                        {market.outcomes.slice(0, 2).map((o) => (
-                          <div
-                            key={o.id}
-                            className="min-h-[108px] flex flex-col items-center justify-center gap-2 pt-3 text-center"
-                          >
-                            <div
-                              className="h-14 w-full rounded-2xl border border-border/80 bg-secondary/35 dark:bg-secondary/25 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
-                            >
-                              <span className="text-[16px] font-semibold tracking-tight text-foreground/80">{o.title}</span>
-                            </div>
-                            <span className="text-xl md:text-3xl leading-none font-semibold tabular-nums tracking-tight text-foreground">
-                              {market.totalMarketBets > 0
-                                ? Math.round((o.totalBets / market.totalMarketBets) * 100)
-                                : 50}%
+
+                    <div className="mt-auto pt-8 md:pt-10 grid grid-cols-2 gap-3 md:gap-4">
+                      {market.outcomes.slice(0, 2).map((o) => (
+                        <div
+                          key={o.id}
+                          className="min-h-[108px] flex flex-col items-center justify-center gap-2 pt-3 text-center"
+                        >
+                          <div className="h-14 w-full rounded-2xl border border-border/80 bg-secondary/35 dark:bg-secondary/25 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                            <span className="text-[16px] font-semibold tracking-tight text-foreground/80">
+                              {o.title}
                             </span>
-                            <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground opacity-50">Win Prob.</span>
                           </div>
-                        ))}
-                      </div>
+                          <span className="text-xl md:text-3xl leading-none font-semibold tabular-nums tracking-tight text-foreground">
+                            {market.totalMarketBets > 0
+                              ? Math.round((o.totalBets / market.totalMarketBets) * 100)
+                              : 50}
+                            %
+                          </span>
+                          <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground opacity-50">
+                            Win Prob.
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  
+
                   <div className="mt-8 pt-6 border-t border-border/40 flex items-center justify-between text-primary text-[10px] font-semibold uppercase tracking-[0.12em]">
                     <span>View Intelligence</span>
                     <ExternalLink size={14} className="stroke-[3]" />
@@ -491,7 +584,7 @@ function MarketsPage() {
                 queueScrollToBetsTop();
                 updateSearchParams({ page: page - 1 });
               }}
-              className="h-11 px-7 rounded-full border border-border/70 bg-card/95 text-[12px] font-semibold tracking-[0.06em] text-foreground/85 shadow-[0_8px_20px_-16px_rgba(15,23,42,0.28)] hover:bg-secondary/65 hover:text-foreground active:scale-[0.985]"
+              className="h-11 px-7 rounded-full border border-border/70 bg-card/95 text-[12px] font-semibold tracking-[0.06em] text-foreground/85 shadow-[0_8px_20px_-16px_rgba(15,23,42,0.28)] hover:bg-secondary/65 hover:text-foreground"
             >
               Previous
             </Button>
@@ -506,7 +599,7 @@ function MarketsPage() {
                 queueScrollToBetsTop();
                 updateSearchParams({ page: page + 1 });
               }}
-              className="h-11 px-7 rounded-full border border-border/70 bg-card/95 text-[12px] font-semibold tracking-[0.06em] text-foreground/85 shadow-[0_8px_20px_-16px_rgba(15,23,42,0.28)] hover:bg-secondary/65 hover:text-foreground active:scale-[0.985]"
+              className="h-11 px-7 rounded-full border border-border/70 bg-card/95 text-[12px] font-semibold tracking-[0.06em] text-foreground/85 shadow-[0_8px_20px_-16px_rgba(15,23,42,0.28)] hover:bg-secondary/65 hover:text-foreground"
             >
               Next
             </Button>

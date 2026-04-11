@@ -1,8 +1,4 @@
-import {
-  HeadContent,
-  Scripts,
-  createRootRoute,
-} from "@tanstack/react-router";
+import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { AuthProvider } from "@/lib/auth-context";
 import { ThemeProvider } from "@/lib/theme-context";
@@ -45,7 +41,8 @@ export const Route = createRootRoute({
       },
       {
         name: "viewport",
-        content: "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
+        content:
+          "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
       },
       {
         title: "Forecast · Prediction Markets",
@@ -134,7 +131,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       window.requestAnimationFrame(() => {
         updateKeyboardOffset();
         window.requestAnimationFrame(() => {
-          event.target.scrollIntoView({ block: "center", behavior: "smooth" });
+          activeFieldRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
         });
       });
     };
@@ -178,9 +175,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen app-shell">
       <MobileNav />
-      <div className="pb-20 md:pb-0">
-        {children}
-      </div>
+      <div className="pb-20 md:pb-0">{children}</div>
     </div>
   );
 }

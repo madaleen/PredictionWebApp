@@ -57,7 +57,7 @@ function persistUser(user: User) {
       role: user.role,
       avatarUrl: user.avatarUrl,
       bio: user.bio,
-      apiKey: user.apiKey,
+      hasApiKey: user.hasApiKey,
     }),
   );
 }

@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { History, TrendingUp, User as UserIcon, Palette } from "lucide-react";
-import { api, Bet, User as UserType } from "@/lib/api";
+import { History, TrendingUp, User as UserIcon, Palette, AlertCircle } from "lucide-react";
+import { api, Bet, Market, User as UserType } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { BackButton } from "@/components/back-button";
 import { runPageLeaveTransition } from "@/lib/page-transition";
 import { cn } from "@/lib/utils";
 
-type ProfileBackTarget = {
+export type ProfileBackTarget = {
   to: "/leaderboard";
   search?: {
     page?: number;
@@ -16,19 +16,38 @@ type ProfileBackTarget = {
 };
 
 export function ProfileView({ userId, onBack }: { userId?: string; onBack?: ProfileBackTarget }) {
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => setIsClient(true), []);
+
   // Only apply animation class on initial mount (navigation), not on theme change or re-render
   const didFirstMountRef = useRef(true);
-  const [showPageAnimation, setShowPageAnimation] = useState(() => {
-    if (didFirstMountRef.current) {
-      return true;
-    }
-    return false;
-  });
+  const [showPageAnimation, setShowPageAnimation] = useState(() => didFirstMountRef.current);
   const myBetsFirstMount = didFirstMountRef.current;
   useEffect(() => {
     if (showPageAnimation) setShowPageAnimation(false);
     didFirstMountRef.current = false;
   }, [showPageAnimation]);
+
+  // Declare these state variables before using them in refs
+  const [activePage, setActivePage] = useState(1);
+  const [resolvedPage, setResolvedPage] = useState(1);
+  // Restore scroll-to-top only on explicit pagination
+  const prevActivePage = useRef(activePage);
+  const prevResolvedPage = useRef(resolvedPage);
+  useEffect(() => {
+    let shouldScroll = false;
+    if (prevActivePage.current !== activePage) {
+      shouldScroll = true;
+      prevActivePage.current = activePage;
+    }
+    if (prevResolvedPage.current !== resolvedPage) {
+      shouldScroll = true;
+      prevResolvedPage.current = resolvedPage;
+    }
+    if (shouldScroll && didFirstMountRef.current === false) {
+      window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+    }
+  }, [activePage, resolvedPage]);
   const { user: authUser, isAuthenticated, updateUser } = useAuth();
   const navigate = useNavigate();
   const runNavigation = (to: any, search?: any) => {
@@ -38,10 +57,18 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
   const [profileUser, setProfileUser] = useState<UserType | null>(null);
   const [activeBets, setActiveBets] = useState<Bet[]>([]);
   const [resolvedBets, setResolvedBets] = useState<Bet[]>([]);
-  const [activePage, setActivePage] = useState(1);
-  const [resolvedPage, setResolvedPage] = useState(1);
-  const [activePagination, setActivePagination] = useState({ page: 1, limit: 20, total: 0, hasMore: false });
-  const [resolvedPagination, setResolvedPagination] = useState({ page: 1, limit: 20, total: 0, hasMore: false });
+  const [activePagination, setActivePagination] = useState({
+    page: 1,
+    limit: 20,
+    total: 0,
+    hasMore: false,
+  });
+  const [resolvedPagination, setResolvedPagination] = useState({
+    page: 1,
+    limit: 20,
+    total: 0,
+    hasMore: false,
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [activeLoading, setActiveLoading] = useState(true);
   const [resolvedLoading, setResolvedLoading] = useState(true);
@@ -51,6 +78,12 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
   const [refreshTick, setRefreshTick] = useState(0);
   const [activeSlideDir, setActiveSlideDir] = useState<"next" | "prev" | null>(null);
   const [resolvedSlideDir, setResolvedSlideDir] = useState<"next" | "prev" | null>(null);
+  const [createdMarkets, setCreatedMarkets] = useState<Market[]>([]);
+  const [, setCreatedMarketsLoading] = useState(true);
+  const [isNotFound, setIsNotFound] = useState(false);
+  
+  const createdMarketsLoadRequestRef = useRef(0);
+  const isFetchingRef = useRef(false);
 
   const didMountPageRef = useRef(false);
   const activeLoadRequestRef = useRef(0);
@@ -78,16 +111,21 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
           role: data.user.role,
           avatarUrl: data.user.avatarUrl,
           bio: data.user.bio,
-          apiKey: data.user.apiKey,
           email: data.user.email,
         });
       }
 
-      const normalizedBets = data.user.role === "admin" ? [] : data.bets;
-      const paginationFallback = { page, limit: 20, total: normalizedBets.length, hasMore: normalizedBets.length === 20 };
-      const pagination = data.user.role === "admin"
-        ? { page, limit: 20, total: 0, hasMore: false }
-        : data.pagination || paginationFallback;
+      const normalizedBets = (data.user.role === "admin" && !isMe) ? [] : data.bets;
+      const paginationFallback = {
+        page,
+        limit: 20,
+        total: normalizedBets.length,
+        hasMore: normalizedBets.length === 20,
+      };
+      const pagination =
+        data.user.role === "admin"
+          ? { page, limit: 20, total: 0, hasMore: false }
+          : data.pagination || paginationFallback;
 
       if (status === "active") {
         if (requestId !== activeLoadRequestRef.current) return;
@@ -99,17 +137,52 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
         setResolvedPagination(pagination);
       }
     } catch (err) {
-      const stale = status === "active"
-        ? requestId !== activeLoadRequestRef.current
-        : requestId !== resolvedLoadRequestRef.current;
-      if (!stale) setError(err instanceof Error ? err.message : "Failed to load profile");
+      const isStale =
+        status === "active"
+          ? requestId !== activeLoadRequestRef.current
+          : requestId !== resolvedLoadRequestRef.current;
+      if (!isStale) {
+        setError(err instanceof Error ? err.message : "Failed to load profile");
+        if (err instanceof Error && (err as any).status === 404) {
+          setIsNotFound(true);
+          setError("Profile not found.");
+        }
+      }
     } finally {
-      const stale = status === "active"
-        ? requestId !== activeLoadRequestRef.current
-        : requestId !== resolvedLoadRequestRef.current;
-      if (!stale) {
+      const isStaleFinally =
+        status === "active"
+          ? requestId !== activeLoadRequestRef.current
+          : requestId !== resolvedLoadRequestRef.current;
+
+      if (!isStaleFinally) {
         if (status === "active") setActiveLoading(false);
         else setResolvedLoading(false);
+      }
+    }
+  };
+
+  const loadCreatedMarketsSection = async () => {
+    const requestId = ++createdMarketsLoadRequestRef.current;
+    setCreatedMarketsLoading(true);
+
+    try {
+      const targetId = userId ? Number(userId) : authUser?.id;
+      if (!targetId) return;
+
+      const data = await api.listMarkets({
+        creatorId: targetId,
+        limit: 10,
+        status: "all",
+      });
+
+      if (requestId !== createdMarketsLoadRequestRef.current) return;
+      setCreatedMarkets(data.markets);
+    } catch (err) {
+      if (requestId !== createdMarketsLoadRequestRef.current) return;
+      console.error("Failed to load created markets", err);
+    } finally {
+      if (requestId === createdMarketsLoadRequestRef.current) {
+        setCreatedMarketsLoading(false);
       }
     }
   };
@@ -119,7 +192,7 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
     setMyBetsLoading(true);
 
     try {
-      const data = await api.getMyBets(1, "all", true);
+      const data = await api.getMyBets(1, "all", false);
       if (requestId !== myBetsLoadRequestRef.current) return;
       setMyBets(data.bets.slice(0, 8));
     } catch (err) {
@@ -137,25 +210,33 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
     setActiveBets([]);
     setResolvedBets([]);
     setMyBets([]);
+    setCreatedMarkets([]);
     setActivePage(1);
     setResolvedPage(1);
   }, [userId]);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || isNotFound) return;
+    if (isFetchingRef.current) return;
+    
     setError(null);
     if (!profileUser) setIsLoading(true);
+    isFetchingRef.current = true;
 
     const loaders: Promise<void>[] = [
       loadProfileSection("active", activePage),
       loadProfileSection("resolved", resolvedPage),
+      loadCreatedMarketsSection(),
     ];
 
     if (isMe) {
       loaders.push(loadMyBetsSection());
     }
 
-    Promise.all(loaders).finally(() => setIsLoading(false));
+    Promise.all(loaders).finally(() => {
+      setIsLoading(false);
+      isFetchingRef.current = false;
+    });
   }, [userId, isAuthenticated, activePage, resolvedPage, refreshTick]);
 
   useEffect(() => {
@@ -167,15 +248,17 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
     window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
   }, [activePage, resolvedPage]);
 
+  // Smart Polling (Bulletproof Real-time Synchronization)
   useEffect(() => {
-    const es = new EventSource(`${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/realtime/events`);
-    const refresh = () => setRefreshTick((v) => v + 1);
+    if (!isAuthenticated || isNotFound) return;
 
-    es.addEventListener("market_updated", refresh);
-    es.addEventListener("market_resolved", refresh);
+    // Refresh profile and bets every 5 seconds for demo stability
+    const interval = setInterval(() => {
+      setRefreshTick((v) => v + 1);
+    }, 5000);
 
-    return () => es.close();
-  }, []);
+    return () => clearInterval(interval);
+  }, [isAuthenticated, isNotFound]);
 
   useEffect(() => {
     if (activeSlideDir) {
@@ -190,6 +273,30 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
       return () => window.clearTimeout(timer);
     }
   }, [resolvedSlideDir]);
+
+  if (!isClient) return null;
+
+  if (isNotFound) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 p-6">
+        <div className="size-20 rounded-[2rem] bg-secondary/50 flex items-center justify-center">
+          <AlertCircle size={32} className="text-muted-foreground" />
+        </div>
+        <div className="text-center space-y-2">
+          <h2 className="text-2xl font-black">Profile Not Found</h2>
+          <p className="text-sm text-muted-foreground max-w-xs mx-auto">
+            The requested user profile does not exist or has been removed from the network.
+          </p>
+        </div>
+        <button
+          onClick={() => runNavigation("/")}
+          className="px-8 h-12 rounded-full bg-primary text-primary-foreground font-bold shadow-lg shadow-primary/20 hover:scale-[1.02] transition-all"
+        >
+          Return to Feed
+        </button>
+      </div>
+    );
+  }
 
   if (isLoading && !profileUser) {
     return (
@@ -217,28 +324,34 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
   const resolvedPageCount = Math.max(1, Math.ceil(resolvedPagination.total / 20));
   const activePageCount = Math.max(1, Math.ceil(activePagination.total / 20));
   const pnlTextClass = (value: number) =>
-    value > 0 ? "text-green-600 dark:text-green-400" : value < 0 ? "text-red-600 dark:text-red-400" : "text-muted-foreground";
+    value > 0
+      ? "text-green-600 dark:text-green-400"
+      : value < 0
+        ? "text-red-600 dark:text-red-400"
+        : "text-muted-foreground";
 
   const getEstimatedPayout = (bet: Bet) => Number(bet.potentialPayout ?? bet.amount ?? 0);
   const getCurrentOdds = (bet: Bet) => Number(bet.currentOdds ?? 0);
 
   return (
-    <main className={cn("max-w-7xl mx-auto px-6 py-8 md:py-12 relative z-10 space-y-12 pb-32", showPageAnimation && "page-fade-zoom-in")}> 
-      {onBack && (
-        <BackButton
-          label="Back to Leaderboard"
-          className="-ml-1"
-          onClick={() =>
-            navigate({
-              to: onBack.to,
-              search: {
-                page: onBack.search?.page ?? 1,
-                q: onBack.search?.q ?? "",
-              },
-            })
-          }
-        />
+    <main
+      className={cn(
+        "max-w-7xl mx-auto px-6 pb-32 relative z-10 space-y-12",
+        showPageAnimation && "page-fade-zoom-in",
       )}
+      style={{ paddingTop: "var(--app-main-pt)" }}
+    >
+      <BackButton
+        label={onBack && onBack.to === "/leaderboard" ? "Back" : "Back"}
+        className="-ml-1"
+        onClick={() => {
+          if (onBack?.to === "/leaderboard") {
+            navigate({ to: "/leaderboard", search: { page: 1, q: "" } });
+          } else {
+            window.history.back();
+          }
+        }}
+      />
 
       <div className="flex flex-col md:flex-row items-baseline justify-between gap-6 border-b border-border/40 pb-5 mb-8 md:mb-12">
         <div>
@@ -249,21 +362,31 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
         </div>
       </div>
 
-      <div className="relative -mt-1 md:-mt-2 overflow-hidden rounded-[1.5rem] bg-card/90 pt-6 pb-3 px-3 md:pt-7 md:pb-4 md:px-4 shadow-sm">
+      <div className="relative overflow-hidden rounded-[1.5rem] bg-card/90 pb-3 px-3 md:pb-4 md:px-4 shadow-sm">
         <div className="absolute -top-20 right-[-3rem] h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
         <div className="relative flex flex-col gap-4">
           <div className="flex items-start justify-between gap-3 min-w-0">
             <div className="flex items-start gap-3 min-w-0 flex-1">
               <div className="size-14 md:size-16 rounded-full overflow-hidden bg-secondary flex items-center justify-center shrink-0">
                 {profileUser.avatarUrl ? (
-                  <img src={profileUser.avatarUrl} alt={profileUser.username} className="w-full h-full object-cover" />
+                  <img
+                    src={profileUser.avatarUrl}
+                    alt={profileUser.username}
+                    className="w-full h-full object-cover"
+                  />
                 ) : (
                   <UserIcon size={22} className="text-muted-foreground" />
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <h1 className="text-xl md:text-2xl font-semibold tracking-tight truncate">{profileUser.username}</h1>
-                {profileUser.email && <p className="text-[12px] md:text-[13px] text-muted-foreground truncate mt-1">{profileUser.email}</p>}
+                <h1 className="text-xl md:text-2xl font-semibold tracking-tight truncate">
+                  {profileUser.username}
+                </h1>
+                {profileUser.email && (
+                  <p className="text-[12px] md:text-[13px] text-muted-foreground truncate mt-1">
+                    {profileUser.email}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -271,42 +394,69 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
               <button
                 type="button"
                 className="group shrink-0 h-9 px-4 rounded-full border border-border/60 bg-background/80 backdrop-blur-md hover:bg-primary hover:text-primary-foreground hover:border-primary active:scale-[0.96] text-[12px] font-bold transition-all duration-300 shadow-sm flex items-center gap-2"
-                onClick={() => runPageLeaveTransition(() => navigate({ to: "/settings", search: { from: "profile" } }), { className: "page-leaving-dissolve", duration: 120 })}
+                onClick={() =>
+                  runPageLeaveTransition(
+                    () => navigate({ to: "/settings", search: { from: "profile" } }),
+                    { className: "page-leaving-dissolve", duration: 120 },
+                  )
+                }
               >
-                <Palette size={14} className="transition-transform group-hover:rotate-90 duration-500" />
+                <Palette
+                  size={14}
+                  className="transition-transform group-hover:rotate-90 duration-500"
+                />
                 <span>Edit Profile</span>
               </button>
             )}
           </div>
 
           <div className="space-y-0.5 pl-0 md:pl-[4.25rem]">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground/70">Bio</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground/70">
+              Bio
+            </p>
             {profileUser.bio ? (
-              <p className="text-[12px] md:text-[13px] text-foreground/78 leading-relaxed max-w-2xl">{profileUser.bio}</p>
+              <p className="text-[12px] md:text-[13px] text-foreground/78 leading-relaxed max-w-2xl">
+                {profileUser.bio}
+              </p>
             ) : (
               <p className="text-[12px] md:text-[13px] text-muted-foreground italic">No bio yet.</p>
             )}
           </div>
-
         </div>
 
         {!isAdminProfile && (
           <div className="relative grid grid-cols-3 gap-2.5 sm:gap-3 mt-4.5 md:mt-5 pl-0 md:pl-[4.25rem]">
             <div className="text-center min-w-0 px-0.5">
               <p className="text-[clamp(1.5rem,7vw,2.35rem)] md:text-5xl font-semibold tracking-tight tabular-nums leading-none text-foreground whitespace-nowrap">
-                ${Number(profileUser?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                $
+                {Number(profileUser?.balance ?? 0).toLocaleString(undefined, {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 0,
+                })}
               </p>
-              <p className="mt-1 text-[9px] md:text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Balance</p>
+              <p className="mt-1 text-[9px] md:text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                Balance
+              </p>
             </div>
             <div className="text-center min-w-0 px-0.5">
               <p className="text-[clamp(1.5rem,7vw,2.35rem)] md:text-5xl font-semibold tracking-tight tabular-nums leading-none text-foreground whitespace-nowrap">
-                ${totalInPlay.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                $
+                {totalInPlay.toLocaleString(undefined, {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 0,
+                })}
               </p>
-              <p className="mt-1 text-[9px] md:text-[10px] uppercase tracking-[0.16em] text-muted-foreground">In Play</p>
+              <p className="mt-1 text-[9px] md:text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                In Play
+              </p>
             </div>
             <div className="text-center min-w-0 px-0.5">
-              <p className="text-[clamp(1.5rem,7vw,2.35rem)] md:text-5xl font-semibold tracking-tight tabular-nums leading-none text-foreground whitespace-nowrap">{totalBets}</p>
-              <p className="mt-1 text-[9px] md:text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Total Bets</p>
+              <p className="text-[clamp(1.5rem,7vw,2.35rem)] md:text-5xl font-semibold tracking-tight tabular-nums leading-none text-foreground whitespace-nowrap">
+                {totalBets}
+              </p>
+              <p className="mt-1 text-[9px] md:text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                Total Bets
+              </p>
             </div>
           </div>
         )}
@@ -321,7 +471,9 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
       {isAdminProfile ? (
         <div className="rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center">
           <p className="text-lg font-semibold">Admin profile</p>
-          <p className="text-sm text-muted-foreground mt-2">Trading and personal positions are disabled for administrator accounts.</p>
+          <p className="text-sm text-muted-foreground mt-2">
+            Trading and personal positions are disabled for administrator accounts.
+          </p>
         </div>
       ) : (
         <div className="space-y-4 md:space-y-5">
@@ -329,7 +481,9 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
             <section className="rounded-[1.35rem] bg-card/70 p-4 space-y-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base md:text-lg font-black">My Bets</h2>
-                <span className="text-[11px] font-semibold text-muted-foreground">Latest {myBets.length}</span>
+                <span className="text-[11px] font-semibold text-muted-foreground">
+                  Latest {myBets.length}
+                </span>
               </div>
 
               {myBetsLoading ? (
@@ -350,29 +504,36 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                         key={`my-${bet.id}`}
                         className={cn(
                           myBetsFirstMount && "animate-stagger",
-                          "rounded-2xl bg-background/85 p-3.5 hover:bg-secondary/60 transition-colors cursor-pointer"
+                          "rounded-2xl bg-background/85 p-3.5 hover:bg-secondary/60 transition-colors cursor-pointer",
                         )}
                         style={{ "--index": idx } as React.CSSProperties}
                         onClick={() => {
+                          console.log("profileUser:", JSON.stringify(profileUser));
                           runPageLeaveTransition(
                             () =>
                               navigate({
                                 to: "/markets/$id",
                                 params: { id: bet.marketId.toString() },
-                                search: { from: "profile", profileId: !isMe ? profileUser?.id.toString() : undefined, outcomeId: bet.outcomeId },
+                                search: {
+                                  from: "profile",
+                                  profileId: !isMe ? profileUser?.id.toString() : undefined,
+                                  outcomeId: bet.outcomeId,
+                                },
                               }),
-                            { className: "page-leaving-dissolve", duration: 120 }
-                          )
+                            { className: "page-leaving-dissolve", duration: 120 },
+                          );
                         }}
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <p className="text-[14px] md:text-[15px] font-semibold truncate pr-2">{bet.market?.title || "Market"}</p>
+                          <p className="text-[14px] md:text-[15px] font-semibold truncate pr-2">
+                            {bet.market?.title || "Market"}
+                          </p>
                           <span
                             className={cn(
                               "text-[10px] md:text-[11px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full",
                               isBetActive
                                 ? "bg-primary/15 text-primary"
-                                : "bg-secondary text-muted-foreground"
+                                : "bg-secondary text-muted-foreground",
                             )}
                           >
                             {isBetActive ? "active" : "resolved"}
@@ -380,14 +541,97 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                         </div>
 
                         <div className="mt-2 flex items-center justify-between gap-3">
-                          <p className="text-[11px] md:text-xs text-muted-foreground">Outcome: {bet.outcome}</p>
-                          <span className="text-[13px] md:text-sm font-black text-primary tabular-nums">${bet.amount.toLocaleString()}</span>
+                          <p className="text-[11px] md:text-xs text-muted-foreground">
+                            Outcome: {bet.outcome}
+                          </p>
+                          <span className="text-[13px] md:text-sm font-black text-primary tabular-nums">
+                            ${bet.amount.toLocaleString()}
+                          </span>
                         </div>
                       </div>
                     );
                   })}
                 </div>
               )}
+            </section>
+          )}
+
+          {createdMarkets.length > 0 && (
+            <section className="rounded-[1.35rem] bg-card/70 p-4 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base md:text-lg font-black">Created Markets</h2>
+                <span className="text-[11px] font-semibold text-muted-foreground">
+                  Latest {createdMarkets.length}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {createdMarkets.map((market) => (
+                  <div
+                    key={`created-${market.id}`}
+                    className="rounded-2xl bg-background/85 p-3.5 hover:bg-secondary/60 transition-colors cursor-pointer"
+                    onClick={() => {
+                      runPageLeaveTransition(
+                        () =>
+                          navigate({
+                            to: "/markets/$id",
+                            params: { id: market.id.toString() },
+                            search: { from: "profile" },
+                          }),
+                        { className: "page-leaving-dissolve", duration: 120 },
+                      );
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-[13px] md:text-[14px] font-semibold truncate pr-2">
+                        {market.title}
+                      </p>
+                      <span
+                        className={cn(
+                          "text-[9px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shrink-0",
+                          market.status === "active"
+                            ? "bg-emerald-500/15 text-emerald-500"
+                            : "bg-secondary text-muted-foreground",
+                        )}
+                      >
+                        {market.status}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <div>
+                          <p className="text-[9px] uppercase tracking-wider text-muted-foreground font-bold mb-0.5">
+                            Volume
+                          </p>
+                          <p className="text-[12px] font-black tabular-nums">
+                            $
+                            {Number(market.totalMarketBets || 0).toLocaleString(undefined, {
+                              minimumFractionDigits: 0,
+                            })}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] uppercase tracking-wider text-muted-foreground font-bold mb-0.5">
+                            Users
+                          </p>
+                          <p className="text-[12px] font-black tabular-nums">
+                            {market.participantCount || 0}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[9px] uppercase tracking-wider text-muted-foreground font-bold mb-0.5">
+                          Created
+                        </p>
+                        <p className="text-[11px] font-medium opacity-70">
+                          {new Date(market.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </section>
           )}
 
@@ -398,7 +642,9 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                   <TrendingUp size={18} className="text-primary" />
                   <h2 className="text-base md:text-lg font-black">Active Bets</h2>
                 </div>
-                <span className="text-[11px] font-semibold text-muted-foreground">Page {activePagination.page}/{activePageCount}</span>
+                <span className="text-[11px] font-semibold text-muted-foreground">
+                  Page {activePagination.page}/{activePageCount}
+                </span>
               </div>
 
               {activeLoading && activeBets.length === 0 ? (
@@ -415,7 +661,7 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                   className={cn(
                     "space-y-3",
                     activeSlideDir === "next" && "paginate-slide-next",
-                    activeSlideDir === "prev" && "paginate-slide-prev"
+                    activeSlideDir === "prev" && "paginate-slide-prev",
                   )}
                 >
                   {activeBets.map((bet) => (
@@ -428,29 +674,49 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                       onClick={(e) => {
                         e.preventDefault();
                         runPageLeaveTransition(
-                          () =>
+                          () => {
+                            console.log("profileUser:", JSON.stringify(profileUser));
                             navigate({
                               to: "/markets/$id",
                               params: { id: bet.marketId.toString() },
-                              search: { from: "profile", profileId: !isMe ? profileUser?.id.toString() : undefined, outcomeId: bet.outcomeId },
-                            }),
-                          { className: "page-leaving" }
-                        )
+                              search: {
+                                from: "profile",
+                                profileId: !isMe ? profileUser?.id.toString() : undefined,
+                                outcomeId: bet.outcomeId,
+                              },
+                            });
+                          },
+                          { className: "page-leaving" },
+                        );
                       }}
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <p className="text-[14px] md:text-[15px] font-semibold truncate pr-2">{bet.market?.title || "Market"}</p>
-                        <span className="text-[13px] md:text-sm font-black text-primary tabular-nums">${bet.amount.toLocaleString()}</span>
+                        <p className="text-[14px] md:text-[15px] font-semibold truncate pr-2">
+                          {bet.market?.title || "Market"}
+                        </p>
+                        <span className="text-[13px] md:text-sm font-black text-primary tabular-nums">
+                          ${bet.amount.toLocaleString()}
+                        </span>
                       </div>
                       <div className="mt-2 flex items-center justify-between gap-3">
                         <div>
-                          <p className="text-[11px] md:text-xs text-muted-foreground">Outcome: {bet.outcome}</p>
-                          <p className="text-[10px] font-bold text-muted-foreground/60 mt-0.5">Odds: {getCurrentOdds(bet).toFixed(2)}x</p>
+                          <p className="text-[11px] md:text-xs text-muted-foreground">
+                            Outcome: {bet.outcome}
+                          </p>
+                          <p className="text-[10px] font-bold text-muted-foreground/60 mt-0.5">
+                            Odds: {getCurrentOdds(bet).toFixed(2)}x
+                          </p>
                         </div>
                         <div className="text-right">
-                          <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500/80">Est. Payout</p>
+                          <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500/80">
+                            Est. Payout
+                          </p>
                           <p className="text-[13px] font-black tabular-nums text-emerald-500">
-                            ${getEstimatedPayout(bet).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            $
+                            {getEstimatedPayout(bet).toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
                           </p>
                         </div>
                       </div>
@@ -494,7 +760,9 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                   <History size={18} className="text-muted-foreground" />
                   <h2 className="text-base md:text-lg font-black">Resolved Bets</h2>
                 </div>
-                <span className="text-[11px] font-semibold text-muted-foreground">Page {resolvedPagination.page}/{resolvedPageCount}</span>
+                <span className="text-[11px] font-semibold text-muted-foreground">
+                  Page {resolvedPagination.page}/{resolvedPageCount}
+                </span>
               </div>
 
               {resolvedLoading && resolvedBets.length === 0 ? (
@@ -511,16 +779,19 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                   className={cn(
                     "space-y-3",
                     resolvedSlideDir === "next" && "paginate-slide-next",
-                    resolvedSlideDir === "prev" && "paginate-slide-prev"
+                    resolvedSlideDir === "prev" && "paginate-slide-prev",
                   )}
                 >
                   {resolvedBets.map((bet) => {
                     const pnl = bet.realizedPnL || 0;
                     const isWon = pnl > 0;
                     const isLost = pnl < 0;
-                    const isRefund = pnl === 0;
                     const resultText = isWon ? "WON" : isLost ? "LOST" : "REFUNDED";
-                    const resultColor = isWon ? "text-emerald-500" : isLost ? "text-destructive" : "text-muted-foreground";
+                    const resultColor = isWon
+                      ? "text-emerald-500"
+                      : isLost
+                        ? "text-destructive"
+                        : "text-muted-foreground";
 
                     return (
                       <div
@@ -528,26 +799,40 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                         className="rounded-2xl bg-background/85 p-3.5 hover:bg-secondary/60 transition-colors cursor-pointer"
                         onClick={() => {
                           runPageLeaveTransition(
-                            () =>
+                            () => {
+                              console.log("profileUser:", JSON.stringify(profileUser));
                               navigate({
                                 to: "/markets/$id",
                                 params: { id: bet.marketId.toString() },
-                                search: { from: "profile", profileId: !isMe ? profileUser?.id.toString() : undefined, outcomeId: bet.outcomeId },
-                              }),
-                            { className: "page-leaving" }
-                          )
+                                search: {
+                                  profileId: !isMe ? profileUser?.id.toString() : undefined,
+                                  outcomeId: bet.outcomeId,
+                                },
+                              });
+                            },
+                            { className: "page-leaving" },
+                          );
                         }}
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <p className="text-[14px] md:text-[15px] font-semibold truncate pr-2">{bet.market?.title || "Market"}</p>
+                          <p className="text-[14px] md:text-[15px] font-semibold truncate pr-2">
+                            {bet.market?.title || "Market"}
+                          </p>
                           {isMe ? (
                             <div className="text-right shrink-0">
-                              <span className={cn("text-[11px] md:text-[12px] font-black uppercase tracking-[0.1em]", resultColor)}>
+                              <span
+                                className={cn(
+                                  "text-[11px] md:text-[12px] font-black uppercase tracking-[0.1em]",
+                                  resultColor,
+                                )}
+                              >
                                 {resultText}
                               </span>
                             </div>
                           ) : (
-                            <span className={`text-[13px] md:text-sm font-black tabular-nums ${pnlTextClass(pnl)}`}>
+                            <span
+                              className={`text-[13px] md:text-sm font-black tabular-nums ${pnlTextClass(pnl)}`}
+                            >
                               {pnl > 0 ? "+" : ""}${pnl.toFixed(2)}
                             </span>
                           )}
@@ -556,30 +841,55 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                         {isMe && (
                           <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] md:text-[12px]">
                             <div>
-                              <span className="text-muted-foreground opacity-60 uppercase tracking-[0.1em] text-[9px] font-semibold block mb-0.5">Invested</span>
-                              <span className="font-semibold text-foreground">${bet.amount.toLocaleString(undefined, { minimumFractionDigits: 0 })}</span>
+                              <span className="text-muted-foreground opacity-60 uppercase tracking-[0.1em] text-[9px] font-semibold block mb-0.5">
+                                Invested
+                              </span>
+                              <span className="font-semibold text-foreground">
+                                $
+                                {bet.amount.toLocaleString(undefined, { minimumFractionDigits: 0 })}
+                              </span>
                             </div>
                             <div>
-                              <span className="text-muted-foreground opacity-60 uppercase tracking-[0.1em] text-[9px] font-semibold block mb-0.5">Return</span>
+                              <span className="text-muted-foreground opacity-60 uppercase tracking-[0.1em] text-[9px] font-semibold block mb-0.5">
+                                Return
+                              </span>
                               <span className={`font-semibold ${pnlTextClass(pnl)}`}>
-                                {pnl > 0 ? "+" : ""}${pnl.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                {pnl > 0 ? "+" : ""}$
+                                {pnl.toLocaleString(undefined, {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })}
                               </span>
                             </div>
                             {isWon && (
                               <div className="pl-4 ml-auto text-right">
-                                <span className="text-muted-foreground opacity-60 uppercase tracking-[0.1em] text-[9px] font-semibold block mb-0.5">Total Payout</span>
-                                <span className="font-black text-emerald-500">${(bet.amount + pnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                <span className="text-muted-foreground opacity-60 uppercase tracking-[0.1em] text-[9px] font-semibold block mb-0.5">
+                                  Total Payout
+                                </span>
+                                <span className="font-black text-emerald-500">
+                                  $
+                                  {(bet.amount + pnl).toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </span>
                               </div>
                             )}
                           </div>
                         )}
 
                         <div className="mt-3 flex items-center justify-between gap-3 pt-3 border-t border-border/40">
-                          <p className="text-[11px] md:text-xs text-muted-foreground font-medium">Outcome: <span className="text-foreground/80">{bet.outcome}</span></p>
-                          {!isMe && <span className="text-[10px] md:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{bet.status}</span>}
+                          <p className="text-[11px] md:text-xs text-muted-foreground font-medium">
+                            Outcome: <span className="text-foreground/80">{bet.outcome}</span>
+                          </p>
+                          {!isMe && (
+                            <span className="text-[10px] md:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                              {bet.status}
+                            </span>
+                          )}
                         </div>
                       </div>
-                    )
+                    );
                   })}
                 </div>
               )}

@@ -109,10 +109,7 @@ function SelectItem({
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
-      className={cn(
-        selectItemBase,
-        className,
-      )}
+      className={cn(selectItemBase, className)}
       {...props}
     >
       <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center text-primary">

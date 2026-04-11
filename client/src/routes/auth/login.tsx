@@ -6,7 +6,6 @@ import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Chrome, Moon, Sun } from "lucide-react";
 
@@ -44,7 +43,10 @@ function LoginPage() {
           // Keep initial auth payload if profile endpoint is temporarily unavailable.
         }
 
-        navigate({ to: "/" });
+        navigate({
+          to: "/",
+          search: { page: 1, search: "", status: "active", sortBy: "createdAt", order: "desc" },
+        });
       } catch (err) {
         setError(err instanceof Error ? err.message : "Login failed");
       } finally {
@@ -135,7 +137,12 @@ function LoginPage() {
             <form.Field name="email">
               {(field) => (
                 <div className="space-y-2">
-                  <Label htmlFor="email" className="text-[11px] font-bold text-foreground/70 tracking-tight ml-1">Work Email</Label>
+                  <Label
+                    htmlFor="email"
+                    className="text-[11px] font-bold text-foreground/70 tracking-tight ml-1"
+                  >
+                    Work Email
+                  </Label>
                   <Input
                     id="email"
                     type="email"
@@ -147,7 +154,9 @@ function LoginPage() {
                     className="h-12 rounded-2xl border-border/45 bg-secondary/15 font-medium px-4 focus-visible:bg-secondary/25 transition-all"
                   />
                   {field.state.meta.errors && (
-                    <p className="text-xs text-destructive ml-1">{field.state.meta.errors.join(", ")}</p>
+                    <p className="text-xs text-destructive ml-1">
+                      {field.state.meta.errors.join(", ")}
+                    </p>
                   )}
                 </div>
               )}
@@ -156,7 +165,12 @@ function LoginPage() {
             <form.Field name="password">
               {(field) => (
                 <div className="space-y-2">
-                  <Label htmlFor="password" className="text-[11px] font-bold text-foreground/70 tracking-tight ml-1">Security Key</Label>
+                  <Label
+                    htmlFor="password"
+                    className="text-[11px] font-bold text-foreground/70 tracking-tight ml-1"
+                  >
+                    Security Key
+                  </Label>
                   <Input
                     id="password"
                     type="password"
@@ -168,7 +182,9 @@ function LoginPage() {
                     className="h-12 rounded-2xl border-border/45 bg-secondary/15 font-medium px-4 focus-visible:bg-secondary/25 transition-all"
                   />
                   {field.state.meta.errors && (
-                    <p className="text-xs text-destructive ml-1">{field.state.meta.errors.join(", ")}</p>
+                    <p className="text-xs text-destructive ml-1">
+                      {field.state.meta.errors.join(", ")}
+                    </p>
                   )}
                 </div>
               )}
@@ -186,14 +202,21 @@ function LoginPage() {
               </div>
             )}
 
-            <Button type="submit" className="w-full h-12 rounded-2xl font-bold text-[14px] shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all duration-300" disabled={isLoading}>
+            <Button
+              type="submit"
+              className="w-full h-12 rounded-2xl font-bold text-[14px] shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all duration-300"
+              disabled={isLoading}
+            >
               {isLoading ? "Securely signing in..." : "Continue to Dashboard"}
             </Button>
           </form>
 
           <div className="mt-8 text-center text-[13px] text-muted-foreground font-medium">
             New here?{" "}
-            <a href="/auth/register" className="text-primary font-bold hover:text-primary/80 transition-colors">
+            <a
+              href="/auth/register"
+              className="text-primary font-bold hover:text-primary/80 transition-colors"
+            >
               Create an account
             </a>
           </div>

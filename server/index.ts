@@ -13,7 +13,7 @@ import {
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
 
-export const app = new Elysia({ bodyLimit: 10 * 1024 * 1024 })
+export const app = new Elysia()
   .get("/", () => ({
     name: "forecast-api",
     status: "ok",

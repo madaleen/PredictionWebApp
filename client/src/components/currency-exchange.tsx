@@ -62,40 +62,52 @@ export function CurrencyExchange() {
         <h3 className="font-black uppercase tracking-tighter text-lg flex items-center gap-2">
           💱 Global Forex Rates
         </h3>
-        <p className="text-white/70 text-xs font-medium mt-1">Live currency exchange rates with 24h trends</p>
+        <p className="text-white/70 text-xs font-medium mt-1">
+          Live currency exchange rates with 24h trends
+        </p>
       </div>
       <CardContent className="p-6 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {currencies.map((curr) => (
-            <div key={curr.pair} className="p-4 rounded-xl md:rounded-2xl border border-border/50 bg-secondary/20 hover:bg-secondary/40 transition-all group">
+            <div
+              key={curr.pair}
+              className="p-4 rounded-xl md:rounded-2xl border border-border/50 bg-secondary/20 hover:bg-secondary/40 transition-all group"
+            >
               {/* Header */}
               <div className="flex items-center justify-between mb-3">
                 <span className="font-black text-sm uppercase tracking-widest text-muted-foreground">
                   {curr.pair}
                 </span>
-                <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg ${curr.change >= 0 ? 'bg-yes/20 text-yes' : 'bg-no/20 text-no'}`}>
+                <div
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg ${curr.change >= 0 ? "bg-yes/20 text-yes" : "bg-no/20 text-no"}`}
+                >
                   {curr.change >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-                  <span className="text-xs font-black">{curr.change > 0 ? '+' : ''}{curr.change.toFixed(2)}%</span>
+                  <span className="text-xs font-black">
+                    {curr.change > 0 ? "+" : ""}
+                    {curr.change.toFixed(2)}%
+                  </span>
                 </div>
               </div>
 
               {/* Rate */}
               <div className="mb-3">
-                <p className="text-3xl font-black tracking-tighter text-primary">{curr.rate.toFixed(2)}</p>
+                <p className="text-3xl font-black tracking-tighter text-primary">
+                  {curr.rate.toFixed(2)}
+                </p>
               </div>
 
               {/* Sparkline Chart */}
               <div className="h-10 mb-2 flex items-end gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
                 {curr.history.map((point, idx) => {
-                  const minRate = Math.min(...curr.history.map(h => h.rate));
-                  const maxRate = Math.max(...curr.history.map(h => h.rate));
+                  const minRate = Math.min(...curr.history.map((h) => h.rate));
+                  const maxRate = Math.max(...curr.history.map((h) => h.rate));
                   const range = maxRate - minRate;
                   const height = range === 0 ? 50 : ((point.rate - minRate) / range) * 100;
-                  
+
                   return (
                     <div
                       key={idx}
-                      className={`flex-1 rounded-sm transition-all ${curr.change >= 0 ? 'bg-yes/60 hover:bg-yes' : 'bg-no/60 hover:bg-no'}`}
+                      className={`flex-1 rounded-sm transition-all ${curr.change >= 0 ? "bg-yes/60 hover:bg-yes" : "bg-no/60 hover:bg-no"}`}
                       style={{ height: `${Math.max(15, height)}%` }}
                     />
                   );

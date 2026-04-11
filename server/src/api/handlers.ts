@@ -169,6 +169,9 @@ export async function handleCreateMarket({
       };
     }
     parsedExpiry = candidate;
+  } else {
+    // Default to +30 days if not provided
+    parsedExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
   }
 
   try {
@@ -250,6 +253,7 @@ export async function handleListMarkets({
     order?: string;
     page?: number;
     limit?: number;
+    creatorId?: number;
   };
 }) {
   const allowedSortBy = new Set([
@@ -260,7 +264,8 @@ export async function handleListMarkets({
       "participantCount",
     ]);
 
-    const statusFilter = query.status || "active";
+    const statusFilter = query.status || (query.creatorId ? "all" : "active");
+    const creatorIdFilter = query.creatorId ? Number(query.creatorId) : null;
     const categoryFilter = query.category?.trim().toLowerCase();
     const searchFilter = query.search?.trim().toLowerCase();
     const sortBy = allowedSortBy.has(query.sortBy || "") ? (query.sortBy as string) : "createdAt";
@@ -272,7 +277,7 @@ export async function handleListMarkets({
 
     const dbSortBy = ["totalMarketBets", "participantCount"].includes(sortBy) ? "createdAt" : sortBy;
 
-    const whereConditions = [eq(marketsTable.status, statusFilter as any)];
+    const whereConditions = statusFilter === "all" ? [] : [eq(marketsTable.status, statusFilter as any)];
 
     if (categoryFilter && categoryFilter !== "all" && categoryFilter !== "general") {
       whereConditions.push(eq(marketsTable.category, categoryFilter as any));
@@ -280,6 +285,10 @@ export async function handleListMarkets({
 
     if (searchFilter) {
       whereConditions.push(sql`lower(${marketsTable.title}) like ${`%${searchFilter}%`}`);
+    }
+
+    if (creatorIdFilter) {
+      whereConditions.push(eq(marketsTable.createdBy, creatorIdFilter));
     }
 
     const whereClause = and(...whereConditions);
@@ -453,7 +462,11 @@ export async function handleGetMarket({
           orderBy: (outcomes, { asc }) => asc(outcomes.position),
         },
         bets: {
-          columns: { userId: true, outcomeId: true, amount: true },
+          with: {
+            user: {
+              columns: { id: true, username: true },
+            },
+          },
         },
       },
     });
@@ -655,7 +668,8 @@ export async function handlePlaceBet({
       });
 
     if (updatedUsers.length === 0) {
-      return { error: "insufficient_balance" as const };
+      set.status = 402;
+      return { error: "Insufficient balance to place this bet" };
     }
 
     const betRows = await tx
@@ -670,7 +684,7 @@ export async function handlePlaceBet({
 
     const bet = betRows[0];
     if (!bet) {
-      return { error: "create_failed" as const };
+      throw new Error("create_failed");
     }
 
     return {
@@ -751,14 +765,18 @@ export async function handleGetUserProfile({
       return { error: "authentication_required" };
     }
 
+
   const targetUser = await db.query.usersTable.findFirst({
     where: eq(usersTable.id, targetUserId),
   });
 
   if (!targetUser) {
     if (set) set.status = 404;
-    return { error: "User not found" };
+    return { error: "User not found", success: false };
   }
+
+  // FIX: Declare isOwner immediately after targetUser is loaded
+  const isOwner = authUser?.id === targetUser.id;
 
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
@@ -782,9 +800,12 @@ export async function handleGetUserProfile({
 
   const isAdminTarget = targetUser.role === "admin";
 
-  const filteredBets = (isAdminTarget ? [] : allBets).filter((bet) => {
-    if (betStatus === "active") return bet.market.status === "active";
-    if (betStatus === "resolved") return bet.market.status === "resolved";
+  const filteredBets = (isAdminTarget && !isOwner ? [] : allBets).filter((bet) => {
+    const isExpired = bet.market.expiresAt && new Date() > new Date(bet.market.expiresAt);
+    const showsAsActive = bet.market.status === "active" && !isExpired;
+    
+    if (betStatus === "active") return showsAsActive;
+    if (betStatus === "resolved") return bet.market.status === "resolved" || isExpired;
     return true;
   });
 
@@ -867,8 +888,6 @@ export async function handleGetUserProfile({
     };
   });
 
-  const isOwner = authUser?.id === targetUser.id;
-
     return {
       user: {
         id: targetUser.id,
@@ -877,8 +896,10 @@ export async function handleGetUserProfile({
         role: targetUser.role,
         avatarUrl: targetUser.avatarUrl,
         bio: targetUser.bio,
-        // Sensitive fields only for owner
-        ...(isOwner ? { email: targetUser.email, apiKey: targetUser.apiKey } : {}),
+        // Sensitive fields only for owner.
+        // NOTE: apiKey in the DB is the SHA-256 hash — never expose it.
+        // hasApiKey tells the client whether a key exists without revealing the hash.
+        ...(isOwner ? { email: targetUser.email, hasApiKey: Boolean(targetUser.apiKey) } : {}),
       },
       bets: enrichedBets,
       pagination: {
@@ -951,7 +972,10 @@ export async function handleUpdateUser({
       return { error: "Username already taken" };
     }
     set.status = 500;
-    return { error: `Server internal error: ${err.message || "Failed to update profile"}` };
+    const isProduction = process.env.NODE_ENV === "production";
+    return {
+      error: isProduction ? "Failed to update profile" : `Failed to update profile: ${err.message || "unknown error"}`,
+    };
   }
 }
 
@@ -1118,16 +1142,47 @@ export async function handleResolveMarket({
       // 2. Distribute payouts
       if (totalWinningBets > 0) {
         // Aggregate payouts by user to minimize database writes
-        const userPayouts = new Map<number, number>();
+        const userPayoutsRaw = new Map<number, number>();
         
         for (const bet of winningBets) {
           const share = bet.amount / totalWinningBets;
           const payout = totalPool * share;
-          userPayouts.set(bet.userId, (userPayouts.get(bet.userId) || 0) + payout);
+          userPayoutsRaw.set(bet.userId, (userPayoutsRaw.get(bet.userId) || 0) + payout);
+        }
+
+        // Apply "Cent Guard" (Financial Rounding)
+        // We round to 2 decimal places to match real-world currency units
+        const userPayoutsRounded = new Map<number, number>();
+        let totalDistributedCents = 0;
+        const targetTotalCents = Math.round(totalPool * 100);
+
+        for (const [userId, rawPayout] of userPayoutsRaw.entries()) {
+          const roundedPayout = Math.round(rawPayout * 100) / 100;
+          userPayoutsRounded.set(userId, roundedPayout);
+          totalDistributedCents += Math.round(roundedPayout * 100);
+        }
+
+        // 3. Dust Distribution (Rounding Residuals)
+        // If there's a 1-2 cent discrepancy due to rounding, give it to the largest winner
+        const dustCents = targetTotalCents - totalDistributedCents;
+        if (dustCents !== 0) {
+          let largestPayoutId = -1;
+          let maxPayout = -1;
+          for (const [userId, payout] of userPayoutsRounded.entries()) {
+            if (payout > maxPayout) {
+              maxPayout = payout;
+              largestPayoutId = userId;
+            }
+          }
+          
+          if (largestPayoutId !== -1) {
+            const current = userPayoutsRounded.get(largestPayoutId) || 0;
+            userPayoutsRounded.set(largestPayoutId, current + (dustCents / 100));
+          }
         }
 
         // Perform one update per unique winning user
-        for (const [userId, payout] of userPayouts.entries()) {
+        for (const [userId, payout] of userPayoutsRounded.entries()) {
           await tx
             .update(usersTable)
             .set({
@@ -1214,7 +1269,9 @@ export async function handleArchiveMarket({
       const userRefunds = new Map<number, number>();
       
       for (const bet of market.bets) {
-        userRefunds.set(bet.userId, (userRefunds.get(bet.userId) || 0) + bet.amount);
+        // Strict rounding for refunds too
+        const refund = Math.round(bet.amount * 100) / 100;
+        userRefunds.set(bet.userId, (userRefunds.get(bet.userId) || 0) + refund);
       }
 
       // Perform one update per unique participant
@@ -1259,7 +1316,7 @@ export async function handleGetMarketBets({
     orderBy: (bets, { desc }) => desc(bets.createdAt),
     with: {
       user: {
-        columns: { username: true },
+        columns: { id: true, username: true },
       },
       outcome: true,
       market: {
@@ -1275,16 +1332,18 @@ export async function handleGetMarketBets({
     const isResolved = bet.market.status === "resolved";
     const isRefunded = isResolved && bet.market.resolvedOutcomeId == null;
     const isWinner = isResolved && !isRefunded && bet.outcomeId === bet.market.resolvedOutcomeId;
-    const totalMarketBets = bet.market.bets.reduce((acc, b) => acc + b.amount, 0);
+    const totalMarketBets = bet.market.bets.reduce((acc, b) => acc + Number(b.amount), 0);
     const winningPool = isResolved && bet.market.resolvedOutcomeId ?
-      bet.market.bets.filter(b => b.outcomeId === bet.market.resolvedOutcomeId).reduce((acc, b) => acc + b.amount, 0) : 0;
-    const payout = isResolved ? (isRefunded ? bet.amount : (isWinner && winningPool > 0 ? (totalMarketBets * (bet.amount / winningPool)) : 0)) : 0;
+      bet.market.bets.filter(b => b.outcomeId === bet.market.resolvedOutcomeId).reduce((acc, b) => acc + Number(b.amount), 0) : 0;
+    const payout = isResolved ? (isRefunded ? Number(bet.amount) : (isWinner && winningPool > 0 ? (totalMarketBets * (Number(bet.amount) / winningPool)) : 0)) : 0;
     const status = isResolved ? (isRefunded ? "refunded" : isWinner ? "won" : "lost") : "pending";
     return {
       id: bet.id,
-      username: bet.user.username,
-      outcome: bet.outcome.title,
-      amount: bet.amount,
+      userId: bet.userId || bet.user?.id,
+      profile_id: bet.userId || bet.user?.id,
+      username: bet.user?.username || `User #${bet.userId || "Unknown"}`,
+      outcome: bet.outcome?.title || "Unknown",
+      amount: Number(bet.amount),
       createdAt: bet.createdAt,
       status,
       isWinner,
@@ -1345,6 +1404,7 @@ export async function handleGetMyBets({
     const status = isResolved ? (isRefunded ? "refunded" : isWinner ? "won" : "lost") : "pending";
 
     return {
+      id: bet.id,
       bet_id: bet.id,
       market_id: bet.marketId,
       market_title: bet.market.title,
@@ -1367,8 +1427,12 @@ export async function handleGetMyBets({
   });
 
   const filtered = enrichedBets.filter((bet) => {
-    if (statusFilter === "active") return bet.status === "pending";
-    if (statusFilter === "resolved") return bet.status !== "pending";
+    const market = bets.find(b => b.id === bet.id)?.market;
+    const isExpired = market?.expiresAt && new Date() > new Date(market.expiresAt);
+    const showsAsActive = bet.status === "pending" && !isExpired;
+
+    if (statusFilter === "active") return showsAsActive;
+    if (statusFilter === "resolved") return bet.status !== "pending" || isExpired;
     return true;
   });
 
@@ -1381,7 +1445,7 @@ export async function handleGetMyBets({
       page,
       limit,
       total,
-      has_more: offset + limit < total,
+      hasMore: offset + limit < total,
     },
   };
 }

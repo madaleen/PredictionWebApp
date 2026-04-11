@@ -22,7 +22,7 @@ function LeaderboardPage() {
   const updateSearchParams = (next: Partial<typeof routeSearch>) => {
     navigate({
       to: "/leaderboard",
-      search: (prev) => ({ ...prev, ...next }),
+      search: { ...routeSearch, ...next },
     });
   };
 
@@ -93,7 +93,10 @@ function LeaderboardPage() {
         </div>
 
         <div className="relative mb-10 group">
-          <Search size={18} className="absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground/60 transition-colors group-focus-within:text-primary pointer-events-none" />
+          <Search
+            size={18}
+            className="absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground/60 transition-colors group-focus-within:text-primary pointer-events-none"
+          />
           <Input
             value={searchText}
             onChange={(e) => updateSearchParams({ q: e.target.value, page: 1 })}
@@ -118,7 +121,9 @@ function LeaderboardPage() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-3xl border border-border bg-card px-6 py-20 text-center">
-            <p className="text-muted-foreground text-[15px] font-medium font-sans">No users found match your search.</p>
+            <p className="text-muted-foreground text-[15px] font-medium font-sans">
+              No users found match your search.
+            </p>
           </div>
         ) : (
           <div
@@ -155,9 +160,15 @@ function LeaderboardPage() {
                     <div className="relative flex-shrink-0">
                       <div className="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-primary/10 border border-primary/5 flex items-center justify-center shadow-inner overflow-hidden">
                         {u.avatarUrl ? (
-                          <img src={u.avatarUrl} alt={u.username} className="w-full h-full object-cover" />
+                          <img
+                            src={u.avatarUrl}
+                            alt={u.username}
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
-                          <span className="text-primary text-xl font-black">{u.username?.[0]?.toUpperCase() ?? "?"}</span>
+                          <span className="text-primary text-xl font-black">
+                            {u.username?.[0]?.toUpperCase() ?? "?"}
+                          </span>
                         )}
                       </div>
                       <div className="absolute -top-2 -left-2 w-6 h-6 md:w-7 md:h-7 rounded-lg bg-[#0f172a] text-white flex items-center justify-center text-[10px] md:text-[12px] font-black shadow-lg ring-2 ring-background">
@@ -170,7 +181,9 @@ function LeaderboardPage() {
                       <span className="text-[15px] md:text-xl font-semibold text-foreground group-hover:text-primary transition-colors block leading-tight">
                         {u.username}
                       </span>
-                      <p className="text-[9px] md:text-[10px] font-semibold text-muted-foreground uppercase tracking-[0.12em] opacity-55">Verified Predictor</p>
+                      <p className="text-[9px] md:text-[10px] font-semibold text-muted-foreground uppercase tracking-[0.12em] opacity-55">
+                        Verified Predictor
+                      </p>
                     </div>
                   </div>
 
@@ -182,7 +195,9 @@ function LeaderboardPage() {
                         ${u.totalWinnings.toLocaleString()}
                       </span>
                     </div>
-                    <p className="text-[8px] md:text-[10px] font-semibold text-muted-foreground uppercase tracking-[0.1em] opacity-60">Total Winnings</p>
+                    <p className="text-[8px] md:text-[10px] font-semibold text-muted-foreground uppercase tracking-[0.1em] opacity-60">
+                      Total Winnings
+                    </p>
                   </div>
                 </button>
               );

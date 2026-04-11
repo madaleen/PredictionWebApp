@@ -47,14 +47,18 @@ describe("api client auth", () => {
   it("uses bearer auth from localStorage for authenticated requests", async () => {
     localStorage.setItem("auth_token", "jwt-token-123");
 
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(
-        new Response(JSON.stringify({ markets: [], pagination: { page: 1, limit: 20, total: 0, hasMore: false } }), {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          markets: [],
+          pagination: { page: 1, limit: 20, total: 0, hasMore: false },
+        }),
+        {
           status: 200,
           headers: { "Content-Type": "application/json" },
-        }),
-      );
+        },
+      ),
+    );
 
     await api.listMarkets({ status: "active", page: 1, limit: 20 });
 
@@ -66,28 +70,26 @@ describe("api client auth", () => {
   });
 
   it("uses api key auth when provided for market creation", async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            id: 1,
-            title: "Will this test pass?",
-            status: "active",
-            createdAt: new Date().toISOString(),
-            outcomes: [
-              { id: 1, title: "Yes", odds: 50, totalBets: 0 },
-              { id: 2, title: "No", odds: 50, totalBets: 0 },
-            ],
-            totalMarketBets: 0,
-            participantCount: 0,
-          }),
-          {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          },
-        ),
-      );
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          id: 1,
+          title: "Will this test pass?",
+          status: "active",
+          createdAt: new Date().toISOString(),
+          outcomes: [
+            { id: 1, title: "Yes", odds: 50, totalBets: 0 },
+            { id: 2, title: "No", odds: 50, totalBets: 0 },
+          ],
+          totalMarketBets: 0,
+          participantCount: 0,
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
+    );
 
     await api.createMarket("Will this test pass?", "", ["Yes", "No"], undefined, "api-key-xyz");
 

@@ -4,8 +4,7 @@ export const controlBase =
 export const controlInteractive =
   "focus-visible:border-ring/45 focus-visible:ring-2 focus-visible:ring-ring/18 dark:focus-visible:border-ring/55";
 
-export const controlDisabled =
-  "disabled:pointer-events-none disabled:cursor-not-allowed";
+export const controlDisabled = "disabled:pointer-events-none disabled:cursor-not-allowed";
 
 export const buttonBase =
   "group/button inline-flex shrink-0 items-center justify-center rounded-2xl border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all duration-200 outline-none select-none transform-gpu focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-1 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";

@@ -13,6 +13,7 @@ export const marketRoutes = new Elysia({ prefix: "/api/markets" })
       order: t.Optional(t.String()),
       page: t.Optional(t.Numeric()),
       limit: t.Optional(t.Numeric()),
+      creatorId: t.Optional(t.Numeric()),
     }),
   })
   .get("/stats", handleGetMarketStats, {
@@ -57,8 +58,8 @@ export const marketRoutes = new Elysia({ prefix: "/api/markets" })
             id: t.Numeric(),
           }),
           body: t.Object({
-            outcomeId: t.Number(),
-            amount: t.Number(),
+            outcomeId: t.Numeric(),
+            amount: t.Numeric(),
           }),
         })
         .post("/:id/resolve", handleResolveMarket, {

@@ -1,7 +1,7 @@
 /* --- Modern Market Animations (Signature cubic-bezier) --- */
 
 .market-card {
-  transition: 
+  transition:
     transform var(--motion-base) var(--ease-ios),
     box-shadow var(--motion-base) var(--ease-ios),
     background-color 0.4s var(--ease-ios);
@@ -10,7 +10,7 @@
 
 .market-card:hover {
   /* O ridicare foarte subtilă, fără scale exagerat */
-  transform: translateY(-4px); 
+  transform: translateY(-4px);
   box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.08);
 }
 
@@ -42,16 +42,18 @@
 
 .place-bet-btn {
   transition:
-    transform 0.18s cubic-bezier(0.32, 0.72, 0, 1),
-    box-shadow 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+    transform var(--motion-fast) var(--ease-ios),
+    box-shadow var(--motion-fast) var(--ease-ios);
   will-change: transform;
 }
 .place-bet-btn:active {
   transform: scale(0.96);
-  box-shadow: 0 2px 8px 0 rgba(0,0,0,0.10);
+  box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.1);
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
   }
@@ -112,6 +114,17 @@
   --motion-base: 320ms;
   --motion-fast: 180ms;
   --motion-slow: 420ms;
+
+  /* Global Layout */
+  --navbar-h: 64px;
+  --app-main-pt: 32px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --navbar-h: 80px;
+    --app-main-pt: 48px;
+  }
 }
 
 .dark {
@@ -198,22 +211,22 @@
   body {
     @apply bg-background text-foreground font-sans;
     /* Tranziție profesională doar pentru culori și borduri */
-    transition: 
-      background-color 0.4s var(--ease-ios), 
-      color 0.4s var(--ease-ios), 
+    transition:
+      background-color 0.4s var(--ease-ios),
+      color 0.4s var(--ease-ios),
       border-color 0.4s var(--ease-ios);
     min-height: 100dvh;
     @media (prefers-reduced-motion: no-preference) {
       scroll-behavior: smooth;
     }
-    
+
     /* Previne jump-ul paginii (resize) când se deschid dropdown-uri/modale Radix */
     padding-right: 0px !important;
   }
 
   /* ── Mișcare Premium (Base) ── */
-  button, 
-  a, 
+  button,
+  a,
   [role="button"],
   .haptic-touch {
     display: inline-block; /* Pentru ca transform să funcționeze corect */
@@ -221,13 +234,13 @@
   }
 
   /* ── Haptic feedback (Compresie, nu salt) ── */
-  button:active, 
-  .market-card:active,
-  .haptic-touch:active,
+  button:active,
   a:active,
-  [role="button"]:active {
-    transform: scale(0.96) !important; /* Haptic feedback – Apple HIG spec (scale 0.96) */
-    transition: transform var(--motion-fast) var(--ease-ios) !important;
+  [role="button"]:active,
+  .market-card:active,
+  .haptic-touch:active {
+    transform: scale(0.96) !important;
+    transition: transform 100ms var(--ease-ios) !important;
     user-select: none; /* Previne selectarea textului la click repetat pe iOS */
   }
 
@@ -332,7 +345,7 @@
 
   /* Add invisible scroll buffer when typing to allow lifting forms above keyboard */
   @media (max-width: 1200px) {
-    html:has(input:focus, textarea:focus) body {
+    main.app-shell:has(input:focus, textarea:focus) {
       padding-bottom: 50vh !important;
     }
   }
@@ -471,7 +484,6 @@
 ::view-transition-new(root) {
   animation: circle-reveal 600ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-
 
 @keyframes page-fade-in {
   0% {

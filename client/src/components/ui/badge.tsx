@@ -12,11 +12,12 @@ const badgeVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
         secondary: "bg-secondary/80 text-secondary-foreground [a]:hover:bg-secondary/90",
-          destructive: cn(
-            "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40",
-            menuItemDestructive,
-          ),
-        outline: "border-border/70 bg-white/80 text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground dark:bg-card/80",
+        destructive: cn(
+          "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40",
+          menuItemDestructive,
+        ),
+        outline:
+          "border-border/70 bg-white/80 text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground dark:bg-card/80",
         ghost: "hover:bg-muted/70 hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
       },

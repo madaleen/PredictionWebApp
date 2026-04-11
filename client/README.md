@@ -14,12 +14,12 @@ Prediction Market web application built with **React 19**, **TanStack Router**, 
 
 ## 🛠️ Stack Components
 
-| Layer | Technology |
-|---|---|
-| **Core** | React 19 (Hooks/Context) |
-| **Routing** | TanStack Router (File-based) |
-| **Styling** | Tailwind CSS 4, shadcn/ui, Radix Primitives |
-| **State** | TanStack Query, AuthContext, ThemeContext |
+| Layer       | Technology                                      |
+| ----------- | ----------------------------------------------- |
+| **Core**    | React 19 (Hooks/Context)                        |
+| **Routing** | TanStack Router (File-based)                    |
+| **Styling** | Tailwind CSS 4, shadcn/ui, Radix Primitives     |
+| **State**   | TanStack Query, AuthContext, ThemeContext       |
 | **Testing** | Vitest, React Testing Library, Playwright (E2E) |
 
 ---
@@ -27,27 +27,32 @@ Prediction Market web application built with **React 19**, **TanStack Router**, 
 ## ⚡ Setup & Dev
 
 ### Prerequisites
+
 - [Bun](https://bun.sh) (v1.3+ recommended)
 
 ### Installation
+
 ```bash
 bun install
 ```
 
 ### Dev Server
+
 ```bash
 bun run dev
 ```
+
 Default app URL: `http://localhost:3001` (Note: Modern backend runs on **Port 3000**).
 
 ### Scripts
-| Command | Result |
-|---|---|
-| `bun run build` | Compile for production |
-| `bun run lint` | ESLint static analysis |
-| `bun run format` | Code formatting |
-| `bun test` | Unit and integration tests (Vitest) |
-| `bun run test:e2e` | Browser automation (Playwright) |
+
+| Command            | Result                              |
+| ------------------ | ----------------------------------- |
+| `bun run build`    | Compile for production              |
+| `bun run lint`     | ESLint static analysis              |
+| `bun run format`   | Code formatting                     |
+| `bun test`         | Unit and integration tests (Vitest) |
+| `bun run test:e2e` | Browser automation (Playwright)     |
 
 ---
 
@@ -63,13 +68,17 @@ Default app URL: `http://localhost:3001` (Note: Modern backend runs on **Port 30
 ## 🧪 Testing Coverage
 
 ### Unit & Integration (Vitest)
+
 ```bash
 bun test
 ```
+
 Tests component rendering, form validation, and complex PnL calculation logic.
 
 ### End-to-End (Playwright)
+
 ```bash
 bun run test:e2e
 ```
-*Note: Ensure both server (Port 3000) and client (Port 3001) are running before starting E2E tests.*
+
+_Note: Ensure both server (Port 3000) and client (Port 3001) are running before starting E2E tests._

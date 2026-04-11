@@ -5,7 +5,7 @@
  */
 export async function runPageLeaveTransition(
   navigateFn: () => void | Promise<void>,
-  options: { className?: string; duration?: number } = {}
+  options: { className?: string; duration?: number } = {},
 ) {
   const { className = "page-leaving", duration = 180 } = options;
 

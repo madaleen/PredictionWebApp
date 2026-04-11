@@ -55,7 +55,9 @@ test("api e2e smoke: register -> create market -> place bet", async ({ request, 
   const bet = await betRes.json();
   expect(bet.amount).toBe(25);
 
-  const listRes = await request.get(`${baseURL}/api/markets?status=active&search=${encodeURIComponent(`E2E Market ${suffix}`)}`);
+  const listRes = await request.get(
+    `${baseURL}/api/markets?status=active&search=${encodeURIComponent(`E2E Market ${suffix}`)}`,
+  );
   expect(listRes.ok()).toBeTruthy();
   const list = await listRes.json();
   expect(Array.isArray(list)).toBeTruthy();

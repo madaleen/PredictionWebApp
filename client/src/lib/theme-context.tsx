@@ -67,7 +67,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // Support both raw coordinates and React events
     let x = 0;
     let y = 0;
-    
+
     if (options) {
       if ("clientX" in options) {
         x = options.clientX;
@@ -103,7 +103,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         updateDOMAndState();
       });
     });
-    
+
     // We still remove the strict toggle class in case it does exist in stylesheets
     window.setTimeout(() => {
       root.classList.remove(THEME_SWITCH_CLASS);
