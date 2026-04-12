@@ -2,7 +2,7 @@ import { Elysia, t } from "elysia";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { handleGetMyBets, handlePlaceBetFlat } from "./handlers";
 
-export const betRoutes = new Elysia({ prefix: "/bets" })
+export const betRoutes = new Elysia({ prefix: "/api/bets" })
   .use(authMiddleware)
   .post("/", handlePlaceBetFlat, {
     body: t.Object({

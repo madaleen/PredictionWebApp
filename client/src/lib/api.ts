@@ -1,4 +1,4 @@
-const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || "http://localhost:3000";
+const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || "http://localhost:4000";
 
 // Types
 export interface Market {
@@ -355,7 +355,7 @@ class ApiClient {
     query.set("status", status);
     if (createdOnly) query.set("createdOnly", "true");
 
-    const data = await this.request(`/bets/me?${query.toString()}`);
+    const data = await this.request(`/api/bets/me?${query.toString()}`);
     const bets = Array.isArray(data?.bets)
       ? data.bets.map((bet: RawProfileBet) => normalizeProfileBet(bet))
       : [];
@@ -410,6 +410,7 @@ class ApiClient {
   async getLeaderboard(
     page = 1,
     limit = 20,
+    q?: string,
   ): Promise<{
     users: LeaderboardUser[];
     pagination: { page: number; limit: number; total: number; hasMore: boolean };
@@ -417,6 +418,7 @@ class ApiClient {
     const query = new URLSearchParams();
     query.set("page", page.toString());
     query.set("limit", limit.toString());
+    if (q) query.set("q", q);
     return this.request(`/api/users/leaderboard?${query.toString()}`);
   }
 

@@ -8,6 +8,7 @@ export const userRoutes = new Elysia({ prefix: "/api/users" })
     query: t.Object({
       page: t.Optional(t.Numeric()),
       limit: t.Optional(t.Numeric()),
+      q: t.Optional(t.String()),
     }),
   })
   .get("/profile/:id", handleGetUserProfile, {

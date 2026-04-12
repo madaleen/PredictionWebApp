@@ -983,13 +983,14 @@ export async function handleGetLeaderboard({
   query,
   set,
 }: {
-  query: { page?: number; limit?: number };
+  query: { page?: number; limit?: number; q?: string };
   set: { status?: number | string };
 }) {
   try {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
     const offset = (page - 1) * limit;
+    const search = (query.q || "").trim().toLowerCase();
 
     const users = await db.query.usersTable.findMany({
       where: ne(usersTable.role, "admin"),
@@ -1034,8 +1035,12 @@ export async function handleGetLeaderboard({
       }))
       .sort((a, b) => b.totalWinnings - a.totalWinnings || a.username.localeCompare(b.username));
 
-    const total = sorted.length;
-    const paginated = sorted.slice(offset, offset + limit);
+    const filteredSorted = search
+      ? sorted.filter((u) => u.username.toLowerCase().includes(search))
+      : sorted;
+
+    const total = filteredSorted.length;
+    const paginated = filteredSorted.slice(offset, offset + limit);
 
     return {
       users: paginated,

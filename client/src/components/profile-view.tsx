@@ -508,7 +508,6 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                         )}
                         style={{ "--index": idx } as React.CSSProperties}
                         onClick={() => {
-                          console.log("profileUser:", JSON.stringify(profileUser));
                           runPageLeaveTransition(
                             () =>
                               navigate({
@@ -674,8 +673,7 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                       onClick={(e) => {
                         e.preventDefault();
                         runPageLeaveTransition(
-                          () => {
-                            console.log("profileUser:", JSON.stringify(profileUser));
+                          () => {                        
                             navigate({
                               to: "/markets/$id",
                               params: { id: bet.marketId.toString() },
@@ -800,8 +798,7 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
                         onClick={() => {
                           runPageLeaveTransition(
                             () => {
-                              console.log("profileUser:", JSON.stringify(profileUser));
-                              navigate({
+                             navigate({
                                 to: "/markets/$id",
                                 params: { id: bet.marketId.toString() },
                                 search: {

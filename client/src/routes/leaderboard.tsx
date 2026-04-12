@@ -37,10 +37,10 @@ function LeaderboardPage() {
     shouldScrollToLeaderboardRef.current = true;
   };
 
-  const loadLeaderboard = async (p: number) => {
+  const loadLeaderboard = async (p: number, q: string) => {
     setIsLoading(true);
     try {
-      const data = await api.getLeaderboard(p);
+      const data = await api.getLeaderboard(p, 20, q);
       setUsers(data.users);
       setHasMore(data.pagination.hasMore);
       setTotal(data.pagination.total);
@@ -52,8 +52,8 @@ function LeaderboardPage() {
   };
 
   useEffect(() => {
-    loadLeaderboard(page);
-  }, [page]);
+    loadLeaderboard(page, searchText);
+  }, [page, searchText]);
 
   useEffect(() => {
     if (!shouldScrollToLeaderboardRef.current) return;
@@ -71,10 +71,6 @@ function LeaderboardPage() {
       return () => window.clearTimeout(timer);
     }
   }, [pageSlideDirection]);
-
-  const filtered = (users || []).filter((u) =>
-    u.username?.toLowerCase().includes(searchText.trim().toLowerCase()),
-  );
 
   // Calculate rank offset for paginated display
   const rankOffset = (page - 1) * 20;

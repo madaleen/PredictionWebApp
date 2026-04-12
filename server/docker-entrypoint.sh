@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 set -eu
 
 DB_FILE="${DB_FILE_NAME:-prediction_market.db}"
