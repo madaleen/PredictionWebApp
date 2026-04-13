@@ -32,3 +32,11 @@ coverage/
 .env.*
 *.local
 scratch/
+CACHED
+ERROR
+exporting
+naming
+reading
+resolve
+transferring
+unpacking
