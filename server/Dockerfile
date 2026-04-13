@@ -9,10 +9,11 @@ COPY . .
 
 RUN chmod +x /app/docker-entrypoint.sh
 
+
 ENV NODE_ENV=development
 ENV HOST=0.0.0.0
-ENV PORT=4001
+ENV PORT=4000
 
-EXPOSE 4001
+EXPOSE 4000
 
 CMD ["bash", "/app/docker-entrypoint.sh"]
