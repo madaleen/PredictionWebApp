@@ -115,7 +115,7 @@ function LeaderboardPage() {
               </div>
             ))}
           </div>
-        ) : filtered.length === 0 ? (
+        ) : users.length === 0 ? (
           <div className="rounded-3xl border border-border bg-card px-6 py-20 text-center">
             <p className="text-muted-foreground text-[15px] font-medium font-sans">
               No users found match your search.
@@ -132,7 +132,7 @@ function LeaderboardPage() {
                   : ""
             }`}
           >
-            {filtered.map((u, i) => {
+            {users.map((u, i) => {
               const globalRank = rankOffset + i + 1;
               const isTop = globalRank <= 3;
               return (
