@@ -364,7 +364,7 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
 
       <div className="relative overflow-hidden rounded-[1.5rem] bg-card/90 pb-3 px-3 md:pb-4 md:px-4 shadow-sm">
         <div className="absolute -top-20 right-[-3rem] h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-        <div className="relative flex flex-col gap-4">
+        <div className="relative flex flex-col gap-4 pt-4">
           <div className="flex items-start justify-between gap-3 min-w-0">
             <div className="flex items-start gap-3 min-w-0 flex-1">
               <div className="size-14 md:size-16 rounded-full overflow-hidden bg-secondary flex items-center justify-center shrink-0 relative group">
@@ -410,7 +410,7 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
             )}
           </div>
 
-          <div className="space-y-0.5 pl-0 md:pl-[4.25rem]">
+          <div className="space-y-0.5 pl-[68px] md:pl-[76px]">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground/70">
               Bio
             </p>
@@ -425,7 +425,7 @@ export function ProfileView({ userId, onBack }: { userId?: string; onBack?: Prof
         </div>
 
         {!isAdminProfile && (
-          <div className="relative grid grid-cols-3 gap-2.5 sm:gap-3 mt-4.5 md:mt-5 pl-0 md:pl-[4.25rem]">
+          <div className="relative grid grid-cols-3 gap-2.5 sm:gap-3 mt-4.5 md:mt-5">
             <div className="text-center min-w-0 px-0.5">
               <p className="text-[clamp(1.5rem,7vw,2.35rem)] md:text-5xl font-semibold tracking-tight tabular-nums leading-none text-foreground whitespace-nowrap">
                 $
