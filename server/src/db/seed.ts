@@ -85,7 +85,7 @@ function createRandomUser(runId: string, index: number): UserInsert {
   const firstName = faker.person.firstName(sex);
   const lastName = faker.person.lastName();
   const usernameBase = `${firstName}.${lastName}`.toLowerCase().replace(/[^a-z0-9]+/g, ".");
-  const username = `${usernameBase}.${runId}.${index}`;
+  const username = `${usernameBase.slice(0, 10)}.${index}`.slice(0, 18);
   const email = faker.internet.email({
     firstName,
     lastName,

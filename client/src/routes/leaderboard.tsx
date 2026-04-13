@@ -174,7 +174,7 @@ function LeaderboardPage() {
 
                     {/* Name */}
                     <div className="min-w-0 flex-1">
-                      <span className="text-[15px] md:text-xl font-semibold text-foreground group-hover:text-primary transition-colors block leading-tight">
+                      <span className="text-[15px] md:text-xl font-semibold text-foreground group-hover:text-primary transition-colors block leading-tight truncate max-w-[180px] md:max-w-none">
                         {u.username}
                       </span>
                       <p className="text-[9px] md:text-[10px] font-semibold text-muted-foreground uppercase tracking-[0.12em] opacity-55">
