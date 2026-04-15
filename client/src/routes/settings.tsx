@@ -109,15 +109,7 @@ function SettingsPage() {
       await refreshUser();
       setSuccess(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
-
-      // Auto-dismiss after 3s with exit animation
-      setTimeout(() => {
-        setIsExiting(true);
-        setTimeout(() => {
-          setSuccess(false);
-          setIsExiting(false);
-        }, 500); // Wait for animation to finish
-      }, 3000);
+      handleBlur(); // Restore scroll la submit
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update profile");
     } finally {
@@ -150,6 +142,9 @@ function SettingsPage() {
     return () => clearTimeout(timer);
   }, []);
 
+  // Scroll restore hook
+  const { handleFocus, handleBlur } = useRestoreScrollOnBlur();
+
   if (isLoading) {
     return <LoadingScreen />;
   }
@@ -160,13 +155,13 @@ function SettingsPage() {
 
   return (
     <div className={cn("min-h-screen bg-background relative overflow-hidden pb-20", showPageAnimation && "page-fade-zoom-in")}> 
-      {routeSearch.from === "settings" && <Navbar showSearch={false} />}
+      {routeSearch.from !== "profile" && <Navbar showSearch={false} />}
 
       {/* Background Orbs */}
       <div className="pointer-events-none absolute -top-48 -right-48 h-[600px] w-[600px] rounded-full bg-primary/5 blur-[120px]" />
       <div className="pointer-events-none absolute -bottom-48 -left-48 h-[600px] w-[600px] rounded-full bg-yes/5 blur-[120px]" />
 
-      <main className="max-w-7xl mx-auto px-6 py-8 md:py-12 relative z-10 space-y-12 pb-32 app-shell">
+      <main className="max-w-7xl mx-auto px-6 py-8 md:py-16 relative z-10 space-y-12 pb-32">
         {routeSearch.from === "profile" && (
           <BackButton label="Back to Profile" className="-ml-1" minimal />
         )}
@@ -351,6 +346,8 @@ function SettingsPage() {
                     placeholder="Predictor2024"
                     maxLength={MAX_USERNAME_LENGTH}
                     className="h-12 md:h-13 rounded-2xl border-border bg-secondary/5 px-5 font-bold focus:ring-primary/10 transition-all text-[14px] md:text-[15px]"
+                    onFocus={handleFocus}
+                    onBlur={handleBlur}
                   />
                 </div>
 
@@ -365,9 +362,32 @@ function SettingsPage() {
                       e.target.style.height = e.target.scrollHeight + 'px';
                     }}
                     onFocus={e => {
+                      handleFocus();
+                      setTimeout(() => {
+                        const rect = e.target.getBoundingClientRect();
+                        // Înălțimea minimă vizibilă sub heading (ex: 120px = topbar+heading)
+                        const minTop = 120;
+                        // Înălțimea rezervată pentru tastatură (mai mare pentru siguranță)
+                        const keyboardHeight = 300;
+                        // Dacă textarea-ul e prea sus, scroll down ca să fie la minTop
+                        if (rect.top < minTop) {
+                          window.scrollBy({
+                            top: rect.top - minTop,
+                            behavior: "smooth"
+                          });
+                        }
+                        // Dacă textarea-ul e prea jos (sub zona vizibilă peste tastatură), scroll up ca să fie vizibilă deasupra tastaturii
+                        else if (rect.bottom > window.innerHeight - keyboardHeight) {
+                          window.scrollBy({
+                            top: rect.bottom - (window.innerHeight - keyboardHeight),
+                            behavior: "smooth"
+                          });
+                        }
+                      }, 250);
                       e.target.style.height = 'auto';
                       e.target.style.height = e.target.scrollHeight + 'px';
                     }}
+                    onBlur={handleBlur}
                     placeholder="The future belongs to those who predict it."
                     maxLength={280}
                     className="min-h-[48px] md:min-h-[52px] rounded-2xl border-border bg-secondary/5 p-4 md:p-5 font-bold focus:ring-primary/10 transition-all resize-none leading-relaxed text-[14px] md:text-[15px] overflow-hidden"
@@ -473,4 +493,16 @@ function SettingsPage() {
       </main>
     </div>
   );
+}
+
+// Hook pentru restaurarea scroll-ului la blur/save
+function useRestoreScrollOnBlur() {
+  const scrollPos = useRef<number>(0);
+  const handleFocus = () => {
+    scrollPos.current = window.scrollY;
+  };
+  const handleBlur = () => {
+    window.scrollTo({ top: scrollPos.current, behavior: "smooth" });
+  };
+  return { handleFocus, handleBlur };
 }

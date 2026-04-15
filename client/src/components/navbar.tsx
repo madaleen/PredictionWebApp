@@ -65,7 +65,7 @@ export function Navbar({ searchQuery, setSearchQuery, showSearch = true }: Navba
             })
           }
         >
-          Vertigo
+          Forecast
         </span>
         <Badge
           variant="default"
@@ -81,7 +81,7 @@ export function Navbar({ searchQuery, setSearchQuery, showSearch = true }: Navba
                   ? "System"
                   : pathname.startsWith("/markets/")
                     ? "Bets"
-                    : "Vertigo"}
+                    : "Forecast"}
         </Badge>
       </nav>
 
@@ -115,7 +115,7 @@ export function Navbar({ searchQuery, setSearchQuery, showSearch = true }: Navba
                     )
               }
             >
-              Vertigo
+              Forecast
             </button>
 
             {/* Navigation Links */}

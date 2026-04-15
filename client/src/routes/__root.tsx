@@ -115,10 +115,12 @@ function Shell({ children }: { children: React.ReactNode }) {
       root.style.setProperty("--keyboard-offset", `${keyboardOffset}px`);
       root.dataset.keyboardOpen = keyboardOffset > 80 ? "true" : "false";
 
-      if (keyboardOffset > 80 && activeFieldRef.current) {
-        window.requestAnimationFrame(() => {
-          activeFieldRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-        });
+      if (keyboardOffset > 80 && activeFieldRef.current && window.innerWidth < 768) {
+        if (window.innerWidth < 768) {
+          window.requestAnimationFrame(() => {
+            activeFieldRef.current?.scrollIntoView({ block: window.innerWidth < 768 ? "center" : "nearest", behavior: "smooth" });
+          });
+        }
       }
     };
 
@@ -127,12 +129,10 @@ function Shell({ children }: { children: React.ReactNode }) {
 
       activeFieldRef.current = event.target;
       root.dataset.keyboardFocus = "true";
+      (window as any).__scrollBeforeFocus = window.scrollY;
 
       window.requestAnimationFrame(() => {
         updateKeyboardOffset();
-        window.requestAnimationFrame(() => {
-          activeFieldRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-        });
       });
     };
 
@@ -142,6 +142,10 @@ function Shell({ children }: { children: React.ReactNode }) {
       activeFieldRef.current = null;
       root.dataset.keyboardFocus = "false";
       root.style.setProperty("--keyboard-offset", "0px");
+      const savedScroll = (window as any).__scrollBeforeFocus ?? 0;
+      window.setTimeout(() => {
+        window.scrollTo({ top: savedScroll, behavior: "smooth" });
+      }, 300);
 
       window.setTimeout(() => {
         const activeElement = document.activeElement;

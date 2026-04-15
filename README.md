@@ -1,92 +1,38 @@
-# Forecast — Unified Prediction Markets Platform
 
-A full-stack, real-time prediction market engine. Speculate on everything from global finance to hyper-local events with instant settlement and automated bot support.
+# Forecast — Prediction Markets
 
-![Forecast Dashboard Mockup](./assets/demo.png)
+This is my take on a real-time prediction market app. You can create markets, place bets, and see outcomes update live. I built both the backend and frontend, and made sure it works well on mobile too.
 
-## 🚀 Key Features
+## What’s This?
 
-- **Dynamic Market Discovery**: Real-time dashboard with search, category filtering, and advanced sorting (Volume, Participants, Ending Soon).
-- **Proportional Payout Engine**: Fair, stake-based distribution of the entire betting pool to winners.
-- **Unified Auth & Bot Support**: Seamless JWT-based user sessions + High-performance API Key authentication for programmatic trading.
-- **High-Performance Architecture**: Scalable Bun backend with Server-Sent Events (SSE) for sub-second updates without page refreshes.
-- **Executive Admin Controls**: Dedicated tools for market resolution, audits, and refunds.
-- **SHA-256 Security**: Advanced API key security with fast, non-reversible hashed lookups (sub-millisecond auth latency).
+A web app where anyone can bet on future events. It’s fast, simple, and tries to feel like a real product, not a school project.
 
----
+## How It Looks & Feels
 
-## 🛠️ Technology Stack
+- The frontend uses React 19, TanStack Router, and Tailwind CSS 4.
+- I focused on smooth animations and a clean, modern look.
+- On mobile, there’s a sticky bottom nav for your thumb, and the UI never gets hidden by the keyboard.
+- I avoided heavy CSS effects to keep things fast, especially on Linux.
 
-| Layer | Technology |
-|---|---|
-| **Frontend** | React 19, TanStack Router, Tailwind CSS 4, shadcn/ui |
-| **Backend** | Bun Runtime, Elysia Framework, Drizzle ORM |
-| **Database** | SQLite (optimized local + Docker persistence) |
-| **Realtime** | Server-Sent Events (SSE) |
-| **Security** | SHA-256 (API Keys), Bcrypt (Passwords) |
+## How to Run
 
----
+- Easiest:  
+	`docker compose up --build`  
+	(Frontend: http://localhost:3000, API: http://localhost:4000)
 
-## ⚡ Quick Start
+- Manual:
+	1. `cd server && bun install && bun run db:reset && bun run dev`
+	2. `cd client && bun install && bun run dev`
 
-### Option A: Via Docker Compose (Recommended)
-```bash
-docker compose up --build
-```
-- **Web App**: `http://localhost:3001`
-- **API Root**: `http://localhost:3000` (Now using clean root routes)
+## Stuff That Broke (and How I Fixed It)
 
-### Option B: Local Development
-1. **Server Setup**:
-   ```bash
-   cd server
-   bun install
-   bun run db:reset  # Initialize & Seed database (Clean SHA-256 state)
-   bun run dev       # Starts on Port 3000
-   ```
-2. **Client Setup**:
-   ```bash
-   cd client
-   bun install
-   bun run dev       # Starts on Port 3001
-   ```
+- **Docker**: Bun wouldn’t install right at first, so I had to tweak the Dockerfile a few times and make sure the right version was used.
+- **Animations & Style**: Some CSS animations were laggy, especially on Linux. I ended up redoing the frontend a couple of times to get the look and feel right—swapping out heavy effects for lighter ones, and polishing the style until it felt smooth.
+- **Frontend Polish**: Honestly, I rebuilt the frontend more than once. Each time I learned something new about layout, responsiveness, and what makes a UI feel "real" instead of clunky.
+- **Backend API**: SQLite locked up when running lots of bets at once. I fixed this by wrapping payouts in SQL transactions to keep things safe.
+- **Mobile UI**: The keyboard sometimes covered inputs. I added a viewport listener so things scroll into view and nothing gets hidden.
+- **API Keys**: Lookups were slow at first. I switched to SHA-256 hashed keys for instant checks.
 
----
+## Thanks
 
-## 📦 Repository Structure
-
-- `client/` - React 19 frontend application.
-- `server/` - Bun + Elysia REST API and real-time engine.
-- `API.md` - Technical specification for bot developers & programmatic access.
-- `CHALLENGE.md` - Original internship challenge brief.
-- `MIGRATION.md` - Documentation on the recent security & architecture refactor.
-
----
-
-## 🤖 API & Bot Usage
-
-Forecast is built for both humans and machines. Users can generate an **API Key** from their profile settings (`/profile`) to:
-- Programmatically create new markets.
-- Place high-frequency bets using a flat, optimized REST structure.
-- Access live market liquidity and odds in real-time.
-
-> [!TIP]
-> All programmatic keys now follow the `mk_` prefix format and are hashed via SHA-256 for maximum security and performance.
-
-See [API.md](./API.md) for the full technical specification.
-
----
-
-## 🧪 Testing
-
-```bash
-cd client && bun test       # Component & Logic tests
-cd client && bun run e2e    # Full end-to-end flows (Playwright)
-```
-
-## 🛡️ Security Architecture
-
-Our API authentication uses a **double-layer validation system**:
-1. **Hashing**: API keys are generated as 256-bit cryptographically secure strings (`mk_...`) and stored in the database as SHA-256 hex digests.
-2. **Regex Parsing**: Middleware uses optimized regex (`/^[Bb]earer\s+(.+)$/`) to handle token extraction, ensuring high compatibility across PowerShell, Curl, and Postman.
-3. **Lookup Performance**: By using non-iterative SHA-256, we maintain **O(1) authentication latency**, critical for high-frequency trading bots.
+If you’re reading this, thanks for checking out my project! I learned a lot, fixed a bunch of bugs along the way, and honestly just tried to make the best I could with the resources I had.

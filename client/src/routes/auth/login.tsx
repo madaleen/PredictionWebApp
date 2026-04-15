@@ -64,7 +64,7 @@ function LoginPage() {
       <div className="w-full max-w-md rounded-[2.5rem] border border-border/45 bg-card/94 backdrop-blur-3xl ring-1 ring-border shadow-[0_32px_64px_-32px_rgba(15,23,42,0.45)] relative overflow-hidden transition-all duration-300">
         <div className="space-y-4 p-8 pt-10 border-b border-border/45 bg-gradient-to-br from-primary/5 to-transparent">
           <div className="flex items-center justify-between">
-            <span className="text-primary font-bold text-xl tracking-tighter">vertigo</span>
+            <span className="text-primary font-bold text-xl tracking-tighter">Forecast</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
