@@ -1,7 +1,8 @@
 import { useForm } from "@tanstack/react-form";
 import { useNavigate, createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useRef, type ChangeEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
+import { classifyMarketCategory, CATEGORY_LABELS, type MarketCategory } from "@/lib/classify-category";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { BarChart3, Clock3, Sparkles, Target, Trash2, Plus, TrendingUp, Users } from "lucide-react";
 import { BackButton } from "@/components/back-button";
 import { Navbar } from "@/components/navbar";
+import { cn } from "@/lib/utils";
 
 function CreateMarketPage() {
   const navigate = useNavigate();
@@ -33,6 +35,11 @@ function CreateMarketPage() {
     outcomes: ["", ""],
     expiresAt: "",
   });
+
+  const detectedCategory = useMemo(() => {
+    if (!preview.title.trim() && !preview.description.trim()) return "general";
+    return classifyMarketCategory(preview.title, preview.description);
+  }, [preview.title, preview.description]);
 
   const outcomePresets = [
     ["Yes", "No"],
@@ -80,6 +87,8 @@ function CreateMarketPage() {
           value.description,
           outcomes,
           value.expiresAt || undefined,
+          undefined,
+          detectedCategory !== "general" ? detectedCategory : undefined,
         );
         navigate({ to: `/markets/${response.id}` });
       } catch (err: any) {
@@ -375,6 +384,7 @@ function CreateMarketPage() {
                   title={preview.title || "Your market thesis will appear here"}
                   outcomes={preview.outcomes}
                   expiresAt={preview.expiresAt}
+                  category={detectedCategory}
                 />
               </div>
 
@@ -401,10 +411,12 @@ function MockMarketCard({
   title,
   outcomes,
   expiresAt,
+  category,
 }: {
   title: string;
   outcomes: string[];
   expiresAt: string;
+  category: string;
 }) {
   const validOutcomes = outcomes.filter((o) => o.trim().length > 0);
   const displayOutcomes = validOutcomes.length > 0 ? validOutcomes : ["Outcome A", "Outcome B"];
@@ -420,9 +432,16 @@ function MockMarketCard({
         <div className="space-y-2">
           <Badge
             variant="outline"
-            className="text-[10px] font-black uppercase tracking-widest text-primary border-primary/20 bg-primary/5 px-2.5"
+            className={cn(
+              "text-[10px] font-black uppercase tracking-widest px-2.5 transition-all duration-300",
+              category !== "general"
+                ? "text-primary border-primary/30 bg-primary/10"
+                : "text-muted-foreground border-border/40 bg-secondary/30",
+            )}
           >
-            Category Preview
+            {category !== "general"
+              ? (CATEGORY_LABELS[category as MarketCategory] ?? category)
+              : "Auto-detecting…"}
           </Badge>
           <h3 className="font-black text-2xl leading-[1.2] tracking-tight text-foreground line-clamp-3">
             {title}

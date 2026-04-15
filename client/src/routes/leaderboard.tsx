@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { api, LeaderboardUser } from "@/lib/api";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,9 @@ function LeaderboardPage() {
   const [pageSlideDirection, setPageSlideDirection] = useState<"next" | "prev" | null>(null);
   const page = Math.max(1, routeSearch.page);
   const searchText = routeSearch.q;
+  // Local input state so typing is instant; navigation is debounced 300ms
+  const [inputValue, setInputValue] = useState(searchText);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const updateSearchParams = (next: Partial<typeof routeSearch>) => {
     navigate({
@@ -37,7 +40,7 @@ function LeaderboardPage() {
     shouldScrollToLeaderboardRef.current = true;
   };
 
-  const loadLeaderboard = async (p: number, q: string) => {
+  const loadLeaderboard = useCallback(async (p: number, q: string) => {
     setIsLoading(true);
     try {
       const data = await api.getLeaderboard(p, 20, q);
@@ -49,7 +52,7 @@ function LeaderboardPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadLeaderboard(page, searchText);
@@ -59,9 +62,7 @@ function LeaderboardPage() {
     if (!shouldScrollToLeaderboardRef.current) return;
     shouldScrollToLeaderboardRef.current = false;
     window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        scrollToLeaderboardTop();
-      });
+      scrollToLeaderboardTop();
     });
   }, [page]);
 
@@ -94,8 +95,15 @@ function LeaderboardPage() {
             className="absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground/60 transition-colors group-focus-within:text-primary pointer-events-none"
           />
           <Input
-            value={searchText}
-            onChange={(e) => updateSearchParams({ q: e.target.value, page: 1 })}
+            value={inputValue}
+            onChange={(e) => {
+              const val = e.target.value;
+              setInputValue(val);
+              if (debounceRef.current) clearTimeout(debounceRef.current);
+              debounceRef.current = setTimeout(() => {
+                updateSearchParams({ q: val, page: 1 });
+              }, 300);
+            }}
             placeholder="Search by username..."
             className="pl-14 h-14 rounded-2xl text-[15px] font-medium bg-card border-border/60 focus-visible:border-primary/20 shadow-sm transition-all"
           />

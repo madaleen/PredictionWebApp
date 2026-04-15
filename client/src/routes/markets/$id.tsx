@@ -304,8 +304,6 @@ function MarketDetailPage() {
       </div>
     );
 
-
-
   // Wrapped back button handler with guard
   const handleBackButtonClick =
     routeSearch.from === "profile"
@@ -422,12 +420,12 @@ function MarketDetailPage() {
                                 variant="ghost"
                                 onClick={!isAdmin ? () => setSelectedOutcomeId(o.id) : undefined}
                                 className={cn(
-                                  "h-16 rounded-2xl border text-[16px] font-semibold tracking-tight transition-all duration-150 ease-[cubic-bezier(0.32,0.72,0,1)] justify-between px-6 will-change-transform hover:scale-[1.03] focus:scale-[1.04]",
+                                  "h-16 rounded-2xl border text-[16px] font-semibold tracking-tight transition-all duration-150 ease-[cubic-bezier(0.32,0.72,0,1)] justify-between px-6 will-change-transform focus:scale-[1.04]",
                                   selectedOutcomeId === o.id
-                                    ? "border-border/80 bg-secondary/70 text-foreground/95 font-black shadow-md"
-                                    : "border-border/85 bg-secondary/35 text-muted-foreground/80 hover:bg-secondary/50 hover:text-foreground/90 hover:font-black hover:ring-1 hover:ring-border/35 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
+                                    ? "!bg-blue-600 !text-white hover:!bg-blue-600 shadow-md"
+                                    : "border-border/85 bg-secondary/35 text-muted-foreground/80 hover:!bg-blue-600 hover:!text-white hover:shadow-md",
                                   isAdmin &&
-                                    "cursor-default hover:bg-secondary/35 hover:text-muted-foreground/80 hover:font-semibold hover:ring-0",
+                                    "cursor-default opacity-80",
                                 )}
                                 style={{ "--index": i + 3 } as React.CSSProperties}
                               >
@@ -566,10 +564,10 @@ function MarketDetailPage() {
                               variant="ghost"
                               onClick={() => setSelectedResolutionOutcomeId(o.id)}
                               className={cn(
-                                "h-16 rounded-2xl border text-[13px] font-black uppercase tracking-widest transition-all duration-150 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform hover:scale-[1.03]",
+                                "h-16 rounded-2xl border text-[13px] font-black uppercase tracking-widest transition-all duration-150 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform",
                                 selectedResolutionOutcomeId === o.id
-                                  ? "border-border/80 bg-secondary/80 text-white font-black shadow-[0_0_15px_-3px_rgba(255,255,255,0.15)]"
-                                  : "border-border/85 bg-secondary/35 text-muted-foreground/80 hover:bg-secondary/50 hover:text-foreground/90 hover:font-black hover:ring-1 hover:ring-border/35 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
+                                  ? "!bg-blue-600 !text-white hover:!bg-blue-600 shadow-sm"
+                                  : "border-border/85 bg-secondary/45 text-foreground hover:!bg-blue-600 hover:!text-white hover:shadow-sm",
                               )}
                             >
                               {o.title}
@@ -584,8 +582,8 @@ function MarketDetailPage() {
                             className={cn(
                               "h-14 md:h-[3.75rem] rounded-2xl text-[12px] md:text-[13px] font-bold uppercase tracking-[0.15em] transition-all gap-2",
                               selectedResolutionOutcomeId
-                                ? "!bg-blue-800 text-blue-100 border border-blue-500/40 shadow-[0_0_20px_-5px_rgba(29,78,216,0.3)] !hover:bg-blue-700 hover:text-white hover:brightness-110 active:scale-[0.98] disabled:opacity-100"
-                                : "!bg-blue-900/30 text-blue-200/40 border border-blue-500/10 cursor-not-allowed",
+                                  ? "bg-blue-600 text-white shadow-md hover:bg-blue-700 disabled:opacity-100"
+                                  : "bg-blue-600/10 text-blue-600/60 border border-blue-600/20 cursor-not-allowed",
                             )}
                           >
                             <CheckCheck
@@ -599,7 +597,7 @@ function MarketDetailPage() {
                             variant="ghost"
                             onClick={handleAdminArchive}
                             disabled={isArchiving}
-                            className="h-14 md:h-[3.75rem] rounded-2xl text-[12px] md:text-[13px] font-bold uppercase tracking-[0.15em] !bg-red-900 text-red-100 border border-red-500/40 shadow-[0_0_20px_-5px_rgba(185,28,28,0.3)] !hover:bg-red-800 hover:text-white hover:brightness-110 active:scale-[0.98] transition-all gap-2 disabled:opacity-60"
+                            className="h-14 md:h-[3.75rem] rounded-2xl text-[12px] md:text-[13px] font-bold uppercase tracking-[0.15em] !bg-red-900 !text-white border border-red-500/40 shadow-[0_0_20px_-5px_rgba(185,28,28,0.3)] hover:!bg-red-800 hover:!text-white active:!bg-red-800 active:!text-white transition-all gap-2 disabled:opacity-60"
                           >
                             <Undo2 size={18} strokeWidth={2.5} />
                             {isArchiving ? "Refunding..." : "Refund"}

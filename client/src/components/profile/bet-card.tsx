@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { Bet } from "@/lib/api";
-import { cn } from "@/lib/utils";
 import { runPageLeaveTransition } from "@/lib/page-transition";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -12,7 +11,6 @@ interface BetCardProps {
 
 export function BetCard({ bet, isMe, profileUserId }: BetCardProps) {
   const navigate = useNavigate();
-  const isBetActive = bet.status === "pending";
 
   const getEstimatedPayout = (bet: Bet) => Number(bet.potentialPayout ?? bet.amount ?? 0);
   const getCurrentOdds = (bet: Bet) => Number(bet.currentOdds ?? 0);

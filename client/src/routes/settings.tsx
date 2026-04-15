@@ -325,14 +325,6 @@ function SettingsPage() {
                     <p className="text-[11px] font-black uppercase tracking-[0.18em] text-primary">Profile Photo</p>
                     <p className="text-[13px] font-medium text-muted-foreground leading-relaxed max-w-sm">Customize how others see you on the platform. High-resolution images work best.</p>
                   </div>
-                  <Input
-                    type="file"
-                    accept="image/*"
-                    id="avatarUpload"
-                    ref={fileInputRef}
-                    className="hidden"
-                    onChange={handleAvatarUpload}
-                  />
                 </div>
               </div>
 
@@ -498,11 +490,11 @@ function SettingsPage() {
 // Hook pentru restaurarea scroll-ului la blur/save
 function useRestoreScrollOnBlur() {
   const scrollPos = useRef<number>(0);
-  const handleFocus = () => {
+  const handleFocus = useCallback(() => {
     scrollPos.current = window.scrollY;
-  };
-  const handleBlur = () => {
+  }, []);
+  const handleBlur = useCallback(() => {
     window.scrollTo({ top: scrollPos.current, behavior: "smooth" });
-  };
+  }, []);
   return { handleFocus, handleBlur };
 }

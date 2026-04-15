@@ -180,7 +180,7 @@ class ApiClient {
     window.dispatchEvent(new Event("auth:unauthorized"));
   }
 
-  private async request(endpoint: string, options: RequestInit = {}): Promise<any> {
+  private async request<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
     const headers = {
       "Content-Type": "application/json",
@@ -193,7 +193,7 @@ class ApiClient {
       headers,
     });
 
-    if (response.status === 204) return null;
+    if (response.status === 204) return null as T;
 
     const contentType = response.headers.get("content-type") || "";
     const data = contentType.includes("application/json")
@@ -211,27 +211,29 @@ class ApiClient {
     if (!response.ok) {
       // If there are validation errors, throw them
       if (data.errors && Array.isArray(data.errors)) {
-        const errorMessage = data.errors.map((e: any) => `${e.field}: ${e.message}`).join(", ");
+        const errorMessage = data.errors
+          .map((e: { field: string; message: string }) => `${e.field}: ${e.message}`)
+          .join(", ");
         throw new Error(errorMessage);
       }
       throw new Error(data.error || `API Error: ${response.status}`);
     }
 
-    return data ?? {};
+    return (data ?? {}) as T;
   }
 
-  private async requestWithApiKey(
+  private async requestWithApiKey<T = unknown>(
     endpoint: string,
     apiKey: string,
     options: RequestInit = {},
-  ): Promise<any> {
+  ): Promise<T> {
     const headers = {
       "Content-Type": "application/json",
       ...this.getApiKeyHeader(apiKey),
       ...options.headers,
     };
 
-    return this.request(endpoint, {
+    return this.request<T>(endpoint, {
       ...options,
       headers,
     });
@@ -244,19 +246,17 @@ class ApiClient {
     password: string,
     inviteCode?: string,
   ): Promise<User> {
-    const data = await this.request("/api/auth/register", {
+    return this.request<User>("/api/auth/register", {
       method: "POST",
       body: JSON.stringify({ username, email, password, inviteCode }),
     });
-    return data;
   }
 
   async login(email: string, password: string): Promise<User> {
-    const data = await this.request("/api/auth/login", {
+    return this.request<User>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
-    return data;
   }
 
   // Markets endpoints
@@ -282,11 +282,11 @@ class ApiClient {
     if (params.limit) query.set("limit", params.limit.toString());
     if (params.creatorId) query.set("creatorId", params.creatorId.toString());
 
-    return this.request(`/api/markets?${query.toString()}`);
+    return this.request<ListMarketsResponse>(`/api/markets?${query.toString()}`);
   }
 
   async getMarket(id: number): Promise<Market> {
-    return this.request(`/api/markets/${id}`);
+    return this.request<Market>(`/api/markets/${id}`);
   }
 
   async getMarketStats(
@@ -297,7 +297,7 @@ class ApiClient {
     if (params.category) query.set("category", params.category);
     if (params.search) query.set("search", params.search);
 
-    return this.request(`/api/markets/stats?${query.toString()}`);
+    return this.request<MarketStats>(`/api/markets/stats?${query.toString()}`);
   }
 
   async createMarket(
@@ -309,20 +309,20 @@ class ApiClient {
     category?: string,
   ): Promise<Market> {
     if (apiKey) {
-      return this.requestWithApiKey("/api/markets", apiKey, {
+      return this.requestWithApiKey<Market>("/api/markets", apiKey, {
         method: "POST",
         body: JSON.stringify({ title, description, outcomes, expiresAt, category }),
       });
     }
 
-    return this.request("/api/markets", {
+    return this.request<Market>("/api/markets", {
       method: "POST",
       body: JSON.stringify({ title, description, outcomes, expiresAt, category }),
     });
   }
 
-  async getMarketBets(id: number): Promise<any[]> {
-    return this.request(`/api/markets/${id}/bets`);
+  async getMarketBets(id: number): Promise<unknown[]> {
+    return this.request<unknown[]>(`/api/markets/${id}/bets`);
   }
 
   // Bets endpoints
@@ -333,13 +333,13 @@ class ApiClient {
     apiKey?: string,
   ): Promise<Bet & { newBalance: number }> {
     if (apiKey) {
-      return this.requestWithApiKey(`/api/markets/${marketId}/bets`, apiKey, {
+      return this.requestWithApiKey<Bet & { newBalance: number }>(`/api/markets/${marketId}/bets`, apiKey, {
         method: "POST",
         body: JSON.stringify({ outcomeId, amount }),
       });
     }
 
-    return this.request(`/api/markets/${marketId}/bets`, {
+    return this.request<Bet & { newBalance: number }>(`/api/markets/${marketId}/bets`, {
       method: "POST",
       body: JSON.stringify({ outcomeId, amount }),
     });
@@ -358,9 +358,10 @@ class ApiClient {
     query.set("status", status);
     if (createdOnly) query.set("createdOnly", "true");
 
-    const data = await this.request(`/api/bets/me?${query.toString()}`);
+    type BetsResponse = { bets: RawProfileBet[]; pagination: { page: number; limit: number; total: number; hasMore: boolean } };
+    const data = await this.request<BetsResponse>(`/api/bets/me?${query.toString()}`);
     const bets = Array.isArray(data?.bets)
-      ? data.bets.map((bet: RawProfileBet) => normalizeProfileBet(bet))
+      ? data.bets.map((bet) => normalizeProfileBet(bet))
       : [];
 
     return {
@@ -389,12 +390,13 @@ class ApiClient {
     const endpoint = id
       ? `/api/users/profile/${id}?${query.toString()}`
       : `/api/users/profile?${query.toString()}`;
-    const data = await this.request(endpoint);
+    type ProfileResponse = { user: User; bets: RawProfileBet[]; pagination?: { page: number; limit: number; total: number; hasMore: boolean } };
+    const data = await this.request<ProfileResponse>(endpoint);
 
     return {
       ...data,
       bets: Array.isArray(data?.bets)
-        ? data.bets.map((bet: RawProfileBet) => normalizeProfileBet(bet))
+        ? data.bets.map((bet) => normalizeProfileBet(bet))
         : [],
     };
   }
@@ -404,7 +406,7 @@ class ApiClient {
     avatarUrl?: string;
     bio?: string;
   }): Promise<{ success: boolean }> {
-    return this.request("/api/users/profile", {
+    return this.request<{ success: boolean }>("/api/users/profile", {
       method: "PATCH",
       body: JSON.stringify(data),
     });
@@ -422,23 +424,27 @@ class ApiClient {
     query.set("page", page.toString());
     query.set("limit", limit.toString());
     if (q) query.set("q", q);
-    return this.request(`/api/users/leaderboard?${query.toString()}`);
+    type LeaderboardResponse = {
+      users: LeaderboardUser[];
+      pagination: { page: number; limit: number; total: number; hasMore: boolean };
+    };
+    return this.request<LeaderboardResponse>(`/api/users/leaderboard?${query.toString()}`);
   }
 
   async generateApiKey(): Promise<{ apiKey: string }> {
-    return this.request("/api/users/api-key", { method: "POST" });
+    return this.request<{ apiKey: string }>("/api/users/api-key", { method: "POST" });
   }
 
   // Admin endpoints
   async resolveMarket(marketId: number, outcomeId: number): Promise<{ success: boolean }> {
-    return this.request(`/api/markets/${marketId}/resolve`, {
+    return this.request<{ success: boolean }>(`/api/markets/${marketId}/resolve`, {
       method: "POST",
       body: JSON.stringify({ outcomeId }),
     });
   }
 
   async archiveMarket(marketId: number): Promise<{ success: boolean }> {
-    return this.request(`/api/markets/${marketId}/archive`, {
+    return this.request<{ success: boolean }>(`/api/markets/${marketId}/archive`, {
       method: "POST",
     });
   }
@@ -447,7 +453,7 @@ class ApiClient {
     marketId: number,
     expiresAt?: string | null,
   ): Promise<{ success: boolean; id: number; expiresAt?: string | null }> {
-    return this.request(`/api/markets/${marketId}/expiry`, {
+    return this.request<{ success: boolean; id: number; expiresAt?: string | null }>(`/api/markets/${marketId}/expiry`, {
       method: "PATCH",
       body: JSON.stringify({ expiresAt: expiresAt ?? null }),
     });

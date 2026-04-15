@@ -1,4 +1,4 @@
-import { Elysia, t } from "elysia";
+import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { authRoutes } from "./src/api/auth.routes";
 import { marketRoutes } from "./src/api/markets.routes";
@@ -6,9 +6,7 @@ import { userRoutes } from "./src/api/user.routes";
 import { betRoutes } from "./src/api/bet.routes";
 import { realtimeRoutes } from "./src/api/realtime.routes";
 import { jwtPlugin } from "./src/plugins/jwt";
-import { 
-  handleGetLeaderboard 
-} from "./src/api/handlers";
+// (Removed unused handleGetLeaderboard import)
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";

@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useState, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useCallback, useRef } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { api, Market, MarketStats } from "@/lib/api";
+import { api, Market, MarketOutcome, MarketStats } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,11 +8,12 @@ import { Badge } from "@/components/ui/badge";
 import { Navbar } from "@/components/navbar";
 import { LoadingScreen } from "@/components/loading-screen";
 import { cn } from "@/lib/utils";
+import { MARKET_CATEGORIES, CATEGORY_LABELS, type MarketCategory } from "@/lib/classify-category";
 import {
   TrendingUp,
   Clock,
   Users,
-  ExternalLink,
+  ArrowRight,
   BarChart2,
   AlertCircle,
   LayoutGrid,
@@ -34,10 +35,14 @@ type FeedSearch = {
   status: "active" | "resolved";
   sortBy: "createdAt" | "totalMarketBets" | "participantCount";
   order: "asc" | "desc";
+  category: MarketCategory;
 };
+
+const PAGE_LIMIT = 20;
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): FeedSearch => {
+    const validCategories = new Set(MARKET_CATEGORIES);
     return {
       page: typeof search.page === "number" ? search.page : Number(search.page) || 1,
       search: typeof search.search === "string" ? search.search : "",
@@ -47,6 +52,9 @@ export const Route = createFileRoute("/")({
           ? search.sortBy
           : "createdAt",
       order: search.order === "asc" ? "asc" : "desc",
+      category: typeof search.category === "string" && validCategories.has(search.category as MarketCategory)
+        ? (search.category as MarketCategory)
+        : "all",
     };
   },
   component: MarketsPage,
@@ -65,7 +73,7 @@ function MarketsPage() {
   });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, hasMore: false });
+  const [pagination, setPagination] = useState({ page: 1, limit: PAGE_LIMIT, total: 0, hasMore: false });
   const betsGridRef = useRef<HTMLDivElement | null>(null);
   const shouldScrollToBetsRef = useRef(false);
   const hasLoadedOnceRef = useRef(false);
@@ -86,6 +94,7 @@ function MarketsPage() {
   const status = search.status;
   const sortBy = search.sortBy;
   const order = search.order;
+  const category = search.category;
 
   useEffect(() => {
     const pending = sessionStorage.getItem("feed:restorePending");
@@ -128,12 +137,13 @@ function MarketsPage() {
     navigate({
       to: "/",
       resetScroll: false,
-      search: (prev) => ({
+      search: (prev: FeedSearch) => ({
         page: next.page ?? prev.page ?? 1,
         search: next.search ?? prev.search ?? "",
         status: next.status ?? prev.status ?? "active",
         sortBy: next.sortBy ?? prev.sortBy ?? "createdAt",
         order: next.order ?? prev.order ?? "desc",
+        category: next.category ?? prev.category ?? "all",
       }),
     });
   };
@@ -149,7 +159,7 @@ function MarketsPage() {
     window.scrollTo({ top: y, behavior: "smooth" });
   };
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     const isInitialLoad = !hasLoadedOnceRef.current;
 
     try {
@@ -157,16 +167,18 @@ function MarketsPage() {
         setIsLoading(true);
       }
 
+      const categoryParam = category !== "all" ? category : undefined;
       const [data, stats] = await Promise.all([
         api.listMarkets({
           page,
-          limit: 20,
+          limit: PAGE_LIMIT,
           search: searchQuery,
           status: status,
           sortBy: sortBy,
           order: order,
+          category: categoryParam,
         }),
-        api.getMarketStats(),
+        api.getMarketStats({ category: categoryParam }),
       ]);
 
       setMarkets(data.markets);
@@ -182,21 +194,19 @@ function MarketsPage() {
         setIsLoading(false);
       }
     }
-  };
+  }, [page, searchQuery, status, sortBy, order, category]);
 
   useEffect(() => {
     if (isAuthenticated) {
       loadData();
     }
-  }, [isAuthenticated, page, searchQuery, status, sortBy, order]);
+  }, [isAuthenticated, page, searchQuery, status, sortBy, order, category]);
 
   useEffect(() => {
     if (!shouldScrollToBetsRef.current) return;
     shouldScrollToBetsRef.current = false;
     window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        scrollToBetsTop();
-      });
+      scrollToBetsTop();
     });
   }, [page]);
 
@@ -206,20 +216,6 @@ function MarketsPage() {
       return () => window.clearTimeout(timer);
     }
   }, [pageSlideDirection]);
-
-  // Smart Polling (Bulletproof Real-time Synchronization)
-  useEffect(() => {
-    if (!isAuthenticated) return;
-
-    // Refresh data every 5 seconds to guarantee demo stability
-    const interval = setInterval(() => {
-      loadData();
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, [isAuthenticated, page, searchQuery, status, sortBy, order]);
-
-  const filtered = useMemo(() => markets, [markets]);
 
   if (authLoading) {
     return <LoadingScreen />;
@@ -368,6 +364,24 @@ function MarketsPage() {
           </div>
         </div>
 
+        {/* Category Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 mb-6 scrollbar-hide -mx-1 px-1">
+          {MARKET_CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => updateSearchParams({ category: cat, page: 1 })}
+              className={cn(
+                "flex items-center gap-1.5 px-4 py-2.5 rounded-full text-[11px] font-bold uppercase tracking-[0.1em] whitespace-nowrap transition-all duration-200 border shrink-0",
+                category === cat
+                  ? "bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20"
+                  : "bg-card/80 text-muted-foreground border-border/60 hover:bg-secondary/60 hover:text-foreground",
+              )}
+            >
+              {CATEGORY_LABELS[cat]}
+            </button>
+          ))}
+        </div>
+
         {/* Unified Filters Bar */}
         <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-card/95 border border-border/60 p-4 rounded-[2rem] shadow-sm mb-8 backdrop-blur-sm">
           <div className="flex items-center gap-1 bg-secondary/40 p-1.5 rounded-full h-12 md:h-14 w-full md:w-auto shrink-0">
@@ -460,7 +474,7 @@ function MarketsPage() {
                 className="h-[320px] rounded-[2rem] border-border/60 animate-pulse bg-secondary/20"
               />
             ))
-          ) : error && filtered.length === 0 ? (
+          ) : error && markets.length === 0 ? (
             <div className="col-span-full py-20 text-center space-y-4">
               <AlertCircle size={48} className="mx-auto text-destructive/40 mb-4" />
               <p className="text-lg font-medium text-muted-foreground">
@@ -474,7 +488,7 @@ function MarketsPage() {
                 Try again
               </button>
             </div>
-          ) : filtered.length === 0 ? (
+          ) : markets.length === 0 ? (
             <div className="col-span-full py-20 text-center">
               <AlertCircle size={48} className="mx-auto text-muted-foreground/30 mb-4" />
               <p className="text-lg font-medium text-muted-foreground">
@@ -482,7 +496,7 @@ function MarketsPage() {
               </p>
             </div>
           ) : (
-            filtered.map((market) => (
+            markets.map((market: Market) => (
               <Link
                 key={market.id}
                 to="/markets/$id"
@@ -539,7 +553,7 @@ function MarketsPage() {
                     </div>
 
                     <div className="mt-auto pt-8 md:pt-10 grid grid-cols-2 gap-3 md:gap-4">
-                      {market.outcomes.slice(0, 2).map((o) => (
+                      {market.outcomes.slice(0, 2).map((o: MarketOutcome) => (
                         <div
                           key={o.id}
                           className="min-h-[108px] flex flex-col items-center justify-center gap-2 pt-3 text-center"
@@ -565,7 +579,7 @@ function MarketsPage() {
 
                   <div className="mt-8 pt-6 border-t border-border/40 flex items-center justify-between text-primary text-[10px] font-semibold uppercase tracking-[0.12em]">
                     <span>View Intelligence</span>
-                    <ExternalLink size={14} className="stroke-[3]" />
+                    <ArrowRight size={14} className="stroke-[3]" />
                   </div>
                 </CardContent>
               </Link>
@@ -574,7 +588,7 @@ function MarketsPage() {
         </div>
 
         {/* Pagination */}
-        {pagination.total > 20 && (
+        {pagination.total > PAGE_LIMIT && (
           <div className="flex justify-center items-center gap-6 mt-16 pt-8 border-t border-border/40">
             <Button
               variant="secondary"
@@ -589,7 +603,7 @@ function MarketsPage() {
               Previous
             </Button>
             <span className="min-w-[64px] text-center text-[13px] font-semibold tabular-nums tracking-[0.04em] text-muted-foreground">
-              {page} / {Math.ceil(pagination.total / 20)}
+              {page} / {Math.ceil(pagination.total / PAGE_LIMIT)}
             </span>
             <Button
               variant="secondary"
