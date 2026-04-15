@@ -22,6 +22,9 @@ React 19 · TanStack Router · Tailwind CSS 4 · Bun · SQLite · Docker
 
 ---
 
+![Demo Picture](submission/demo_picture.png)
+
+
 ## How to Run
 
 **Recommended (Docker):**

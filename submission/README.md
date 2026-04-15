@@ -2,7 +2,7 @@
 
 ## Demo
 
-- [Demo Video (Google Drive)](https://drive.google.com/drive/folders/1scHGu43U6nHQvlsK4eb-hdAhuv5VwLjm?usp=drive_link)
+- [Demo Video & Screenshots (Google Drive)](https://drive.google.com/drive/folders/1scHGu43U6nHQvlsK4eb-hdAhuv5VwLjm?usp=drive_link)
 
 
 This is my take on a real-time prediction market app. You can create markets, place bets, and see outcomes update live. I built both the backend and frontend, and made sure it works well on mobile too.
@@ -13,10 +13,13 @@ A web app where anyone can bet on future events. It’s fast, simple, and tries 
 
 ## How It Looks & Feels
 
-- The frontend uses React 19, TanStack Router, and Tailwind CSS 4.
-- I focused on smooth animations and a clean, modern look.
-- On mobile, there’s a sticky bottom nav for your thumb, and the UI never gets hidden by the keyboard.
-- I avoided heavy CSS effects to keep things fast, especially on Linux.
+
+![Demo Picture](./demo_picture.png)
+![Demo Picture](./demo_picture.png)
+
+> Imagine demo pentru aplicație.
+
+Adaugă aici o scurtă descriere a imaginii dacă vrei.
 
 ## How to Run
 

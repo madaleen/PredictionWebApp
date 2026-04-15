@@ -75,6 +75,7 @@ bun test
 
 Tests component rendering, form validation, and complex PnL calculation logic.
 
+
 ### End-to-End (Playwright)
 
 ```bash
@@ -82,3 +83,13 @@ bun run test:e2e
 ```
 
 _Note: Ensure both server (Port 3000) and client (Port 3001) are running before starting E2E tests._
+
+---
+
+## 🖼️ How it looks and feels
+
+![Demo Picture](./demo_picture.png)
+
+> Imagine demo pentru aplicație.
+
+Adaugă aici o scurtă descriere a imaginii dacă vrei.
