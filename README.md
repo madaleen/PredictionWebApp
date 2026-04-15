@@ -3,8 +3,7 @@
 
 ## Demo
 
-- [Demo Video (Google Drive)](https://your-demo-video-link)
-- [Screenshots (Google Drive)](https://your-screenshots-link)
+- [Demo Video & Screenshots (Google Drive)](https://drive.google.com/drive/folders/1scHGu43U6nHQvlsK4eb-hdAhuv5VwLjm?usp=drive_link)
 
 
 This is my take on a real-time prediction market app. You can create markets, place bets, and see outcomes update live. I built both the backend and frontend, and made sure it works well on mobile too.

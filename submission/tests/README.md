@@ -1,35 +1,34 @@
-# Forecast — Prediction Markets (Submission)
 
-## What is This?
-A real-time prediction market web app where you can create markets, place bets, and see outcomes update live. Built with a focus on speed, mobile usability, and a polished, modern UI.
+# Test Scripts for Forecast API
 
-## Demo
-- [Demo Video (Google Drive)](https://your-demo-video-link)
-- [Screenshots (Google Drive)](https://your-screenshots-link)
+This folder contains scripts for manually testing the Forecast prediction market API.
 
-## Tech Stack
-- **Frontend:** React 19, TanStack Router, Tailwind CSS 4
-- **Backend:** Bun, SQLite, REST API
-- **Mobile:** Sticky bottom nav, keyboard-aware UI
+## Scripts
 
-## How to Run
-- **Docker (recommended):**
-  ```sh
-  docker compose up --build
-  ```
-  - Frontend: http://localhost:3000
-  - API: http://localhost:4000
+- `api-test.ps1` — PowerShell script for Windows
+- `api-test.sh` — Bash script for Linux/Mac
 
-- **Manual:**
-  1. `cd server && bun install && bun run db:reset && bun run dev`
-  2. `cd client && bun install && bun run dev`
+Both scripts:
+- Prompt for API key and admin credentials
+- Create a new market (with custom title and outcomes)
+- Place a bet
+- Resolve and archive the market
+- Fetch the user profile
 
-## Notable Challenges & Fixes
-- Docker + Bun install issues (fixed by tweaking Dockerfile)
-- CSS animation lag on Linux (switched to lighter effects)
-- Mobile keyboard covering inputs (added viewport listener)
-- SQLite locking on heavy bets (used SQL transactions)
-- API key lookup speed (now uses SHA-256 hashes)
+You can specify the market title and 2-3 outcomes interactively. The scripts will stop if you enter fewer than 2 or more than 3 outcomes.
 
-## Thanks
-Thanks for reviewing my submission! I learned a lot and worked hard to make this feel like a real product.
+## Usage
+
+**Windows:**
+```
+cd submission/tests
+./api-test.ps1
+```
+
+**Linux/Mac:**
+```
+cd submission/tests
+bash api-test.sh
+```
+
+Make sure the backend is running at http://localhost:4000 before running the tests.
