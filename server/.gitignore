@@ -26,6 +26,21 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .eslintcache
 .cache
 *.tsbuildinfo
+.turbo
+.next
+.vite
+.parcel-cache
+.wrangler
+.vinxi
+.nyc_output
+.idea/
+.history/
+*.swp
+*.swo
+desktop.ini
+.npmrc
+.yarnrc
+.yarn/cache
 
 # local database files
 *.sqlite

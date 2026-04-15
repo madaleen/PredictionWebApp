@@ -1,6 +1,12 @@
 
 # Forecast — Prediction Markets
 
+## Demo
+
+- [Demo Video (Google Drive)](https://your-demo-video-link)
+- [Screenshots (Google Drive)](https://your-screenshots-link)
+
+
 This is my take on a real-time prediction market app. You can create markets, place bets, and see outcomes update live. I built both the backend and frontend, and made sure it works well on mobile too.
 
 ## What’s This?
