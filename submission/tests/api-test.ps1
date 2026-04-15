@@ -51,14 +51,23 @@ Write-Host "Logged in successfully" -ForegroundColor Green
 # ==========================================
 # CREATE MARKET
 # ==========================================
-Write-Host "Creating market..." -ForegroundColor Cyan
+
+# Permite introducerea titlului și outcome-urilor de la tastatură
+$title = Read-Host "Market title (default: E2E Test Market $(Get-Date -Format 'yyyyMMddHHmmss'))"
+if (-not $title) { $title = "E2E Test Market $(Get-Date -Format 'yyyyMMddHHmmss')" }
+
+$outcomesInput = Read-Host "Outcomes (comma separated, default: Yes,No)"
+if (-not $outcomesInput) { $outcomesInput = "Yes,No" }
+$outcomes = $outcomesInput -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+
+Write-Host "Creating market: $title with outcomes: $($outcomes -join ", ")" -ForegroundColor Cyan
 
 $market = Invoke-Api -Method POST -Uri "$API/api/markets" -Headers @{
   "Content-Type" = "application/json"
   "X-API-Key" = $KEY
 } -Body @{
-  title = "E2E Test Market"
-  outcomes = @("Yes","No")
+  title = $title
+  outcomes = $outcomes
   expiresAt = "2026-05-01"
 }
 
@@ -85,22 +94,22 @@ Invoke-Api -Method POST -Uri "$API/api/markets/$MARKET_ID/bets" -Headers @{
 }
 
 # ==========================================
-# RESOLVE MARKET
+# CREATE MARKET
 # ==========================================
-Write-Host "Resolving market..." -ForegroundColor Yellow
 
-Invoke-Api -Method POST -Uri "$API/api/markets/$MARKET_ID/resolve" -Headers @{
-  "Content-Type"="application/json"
-  "Authorization"="Bearer $TOKEN"
-} -Body @{
-  outcomeId = $OUTCOME_ID
-}
+# Permite introducerea titlului și outcome-urilor de la tastatură
+$title = Read-Host "Market title (default: E2E Test Market $(Get-Date -Format 'yyyyMMddHHmmss'))"
+if (-not $title) { $title = "E2E Test Market $(Get-Date -Format 'yyyyMMddHHmmss')" }
 
-# ==========================================
-# ARCHIVE MARKET
-# ==========================================
-Write-Host "Archiving market..." -ForegroundColor Yellow
-
+do {
+  $outcomesInput = Read-Host "Outcomes (comma separated, default: Yes,No)"
+  if (-not $outcomesInput) { $outcomesInput = "Yes,No" }
+  $outcomes = $outcomesInput -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+  $outcomesCount = $outcomes.Count
+  if ($outcomesCount -lt 2 -or $outcomesCount -gt 3) {
+    Write-Host "You must provide between 2 and 3 outcomes (comma separated)." -ForegroundColor Red
+  }
+} while ($outcomesCount -lt 2 -or $outcomesCount -gt 3)
 Invoke-Api -Method POST -Uri "$API/api/markets/$MARKET_ID/archive" -Headers @{
   "Authorization"="Bearer $TOKEN"
 }

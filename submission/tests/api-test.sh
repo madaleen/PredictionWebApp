@@ -1,3 +1,9 @@
+# Validare: minim 2, maxim 3 outcome-uri
+OUTCOMES_COUNT=$(echo "$OUTCOME_ARRAY" | wc -w)
+if [ $OUTCOMES_COUNT -lt 2 ] || [ $OUTCOMES_COUNT -gt 3 ]; then
+  echo "You must provide between 2 and 3 outcomes (comma separated)."
+  exit 1
+fi
 #!/bin/bash
 set -euo pipefail
 
@@ -49,10 +55,33 @@ echo "Logged in successfully"
 # ==========================================
 # CREATE MARKET
 # ==========================================
-echo "Creating market..."
+
+# Permite introducerea titlului și outcome-urilor de la tastatură
+read -p "Market title (default: E2E Test Market $(date +%Y%m%d%H%M%S)): " TITLE
+if [ -z "$TITLE" ]; then
+  TITLE="E2E Test Market $(date +%Y%m%d%H%M%S)"
+fi
+
+read -p "Outcomes (comma separated, default: Yes,No): " OUTCOMES_INPUT
+if [ -z "$OUTCOMES_INPUT" ]; then
+  OUTCOMES_INPUT="Yes,No"
+fi
+# Transformă outcome-urile într-un array JSON
+IFS=',' read -ra OUTCOME_ARRAY <<< "$OUTCOMES_INPUT"
+OUTCOMES_JSON="["
+for i in "${!OUTCOME_ARRAY[@]}"; do
+  OUTCOME_TRIMMED=$(echo "${OUTCOME_ARRAY[$i]}" | xargs)
+  OUTCOMES_JSON="$OUTCOMES_JSON\"$OUTCOME_TRIMMED\""
+  if [ $i -lt $((${#OUTCOME_ARRAY[@]}-1)) ]; then
+    OUTCOMES_JSON="$OUTCOMES_JSON,"
+  fi
+done
+OUTCOMES_JSON="$OUTCOMES_JSON]"
+
+echo "Creating market: $TITLE with outcomes: $OUTCOMES_JSON"
 
 MARKET=$(api_call POST "$API/api/markets" \
-  '{"title":"E2E Test Market","outcomes":["Yes","No"],"expiresAt":"2026-05-01"}' \
+  "{\"title\":\"$TITLE\",\"outcomes\":$OUTCOMES_JSON,\"expiresAt\":\"2026-05-01\"}" \
   "-H 'X-API-Key: $KEY'")
 
 MARKET_ID=$(echo "$MARKET" | jq -r '.id')

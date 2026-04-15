@@ -2,7 +2,7 @@ FROM oven/bun:1.3.9
 
 WORKDIR /app
 
-COPY package.json bun.lock bunfig.toml tsconfig.json ./
+COPY package.json bun.lock* bunfig.toml* tsconfig.json ./
 RUN bun install --frozen-lockfile
 
 COPY . .
