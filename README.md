@@ -20,9 +20,13 @@ React 19 · TanStack Router · Tailwind CSS 4 · Bun · SQLite · Docker
 
 *  Video & Screenshots: https://drive.google.com/drive/folders/1scHGu43U6nHQvlsK4eb-hdAhuv5VwLjm?usp=drive_link
 
----
 
-![Demo Picture](submission/demo_picture.png)
+<p align="center">
+	<img src="demo_picture.png" alt="Demo Picture" width="600"/>
+</p>
+
+<!-- Dacă nu se vede, încearcă și varianta din submission: -->
+<!-- ![Demo Picture](submission/demo_picture.png) -->
 
 
 ## How to Run
@@ -60,7 +64,7 @@ Forecast is a real-time prediction market platform where users can create events
 * Inputs always visible (keyboard-safe design)
 * Lightweight styling for consistent performance
 
----
+[Demo Picture](submission/demo_picture.png)
 
 ## Technical Challenges
 
