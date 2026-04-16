@@ -14,12 +14,11 @@ A web app where anyone can bet on future events. It’s fast, simple, and tries 
 ## How It Looks & Feels
 
 
-![Demo Picture](./demo_picture.png)
+
 ![Demo Picture](./demo_picture.png)
 
 > Imagine demo pentru aplicație.
 
-Adaugă aici o scurtă descriere a imaginii dacă vrei.
 
 ## How to Run
 
