@@ -17,10 +17,10 @@ A web app where anyone can bet on future events. It’s fast, simple, and tries 
 
 ![Demo Picture](./demo_picture.png)
 
-> Imagine demo pentru aplicație.
+> Market Feed demo
 
 
-## How to Run
+##How to Run
 
 - Easiest:  
 	`docker compose up --build`  
