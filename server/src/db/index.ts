@@ -20,6 +20,10 @@ function ensureMarketsColumns(sqlite: Database) {
   if (!columnNames.has("category")) {
     sqlite.exec("ALTER TABLE markets ADD COLUMN category text NOT NULL DEFAULT 'general'");
   }
+
+  if (!columnNames.has("resolved_by")) {
+    sqlite.exec("ALTER TABLE markets ADD COLUMN resolved_by integer");
+  }
 }
 
 function ensureAuditLogTable(sqlite: Database) {

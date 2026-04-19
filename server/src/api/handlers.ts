@@ -662,8 +662,7 @@ export async function handlePlaceBet({
       });
 
     if (updatedUsers.length === 0) {
-      set.status = 402;
-      return { error: "Insufficient balance to place this bet" };
+      return { error: "insufficient_balance" };
     }
 
     const betRows = await tx
@@ -688,8 +687,8 @@ export async function handlePlaceBet({
   });
 
   if ("error" in result && result.error === "insufficient_balance") {
-    set.status = 400;
-    return { error: "Insufficient balance" };
+    set.status = 402;
+    return { error: "Insufficient balance to place this bet" };
   }
 
   if ("error" in result || !result.bet) {
@@ -753,6 +752,11 @@ export async function handleGetUserProfile({
 }) {
   try {
     const targetUserId = params?.id ? Number(params.id) : authUser?.id;
+
+    if (params?.id && isNaN(Number(params.id))) {
+      if (set) set.status = 400;
+      return { error: "Invalid user ID formulation" };
+    }
 
     if (!targetUserId || isNaN(targetUserId)) {
       if (set) set.status = 401;
@@ -925,9 +929,9 @@ export async function handleUpdateUser({
   }
 
   const { username, avatarUrl, bio } = body;
-  const normalizedUsername = (username || "").trim();
-  const normalizedAvatarUrl = (avatarUrl || "").trim();
-  const normalizedBio = (bio || "").trim();
+  const normalizedUsername = username !== undefined ? username.trim() : undefined;
+  const normalizedAvatarUrl = avatarUrl !== undefined ? avatarUrl.trim() : undefined;
+  const normalizedBio = bio !== undefined ? bio.trim() : undefined;
 
   const errors = validateProfileUpdate(normalizedUsername, normalizedAvatarUrl, normalizedBio);
   if (errors.length > 0) {
@@ -1116,6 +1120,7 @@ export async function handleResolveMarket({
           status: "resolved",
           resolvedOutcomeId: outcomeId,
           resolvedAt: new Date(),
+          resolvedBy: user.id,
         })
         .where(eq(marketsTable.id, marketId));
 

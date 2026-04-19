@@ -58,6 +58,7 @@ export const marketsTable = sqliteTable(
     expiresAt: integer("expires_at", { mode: "timestamp" }),
     assetSymbol: text("asset_symbol"),
     category: text("category").notNull().default("general"),
+    resolvedBy: integer("resolved_by").references(() => usersTable.id),
   },
   (table) => ({
     createdByIdx: index("markets_created_by_idx").on(table.createdBy),
@@ -145,6 +146,11 @@ export const marketsRelations = relations(marketsTable, ({ one, many }) => ({
   resolvedOutcome: one(marketOutcomesTable, {
     fields: [marketsTable.resolvedOutcomeId],
     references: [marketOutcomesTable.id],
+  }),
+  resolver: one(usersTable, {
+    fields: [marketsTable.resolvedBy],
+    references: [usersTable.id],
+    relationName: "resolvedBy",
   }),
 }));
 
